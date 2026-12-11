@@ -1,0 +1,27 @@
+# Yaxinwork_KB ingestion ignore rules (matched against POSIX relative paths)
+
+# Personal ops notes containing plaintext credentials
+部署资源系统命令.md
+
+# Non-byte-identical duplicate & templates
+plain_acl 1.yml
+TEMPLATE.md
+*.template.md
+
+# Orchestrator tool directory inside workspace
+codex_orchestrator/
+
+# Binaries, archives, visualization packages & images (no full OCR)
+*.jar
+*.tar.gz
+*.zip
+*.viz
+mc
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.bmp
+*.webp
+
+# Note: Pure INSERT .sql data scripts (0 CREATE TABLE) are filtered semantically by sql_parser.py

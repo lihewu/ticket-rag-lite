@@ -1,0 +1,53 @@
+# Allowed enum values (validated strictly by validate_inbox.py & ingest.py)
+enums:
+  doc_type:
+    - manual
+    - faq
+    - ticket
+    - script
+    - config
+  product:
+    - AISIAM
+    - 运维网关
+    - 通用中间件
+
+# Default fallback when Frontmatter is absent (matched in order on POSIX rel_path)
+rules:
+  - pattern: "corpus://AISIAM产品V6.0.11部署手册/**"
+    doc_type: manual
+    product: AISIAM
+    version: V6.0.11
+  - pattern: "corpus://AISIAM运维网关安装部署指南V6.0.11-REP.docx"
+    doc_type: manual
+    product: 运维网关
+    version: V6.0.11
+  - pattern: "corpus://scripts/*.sh"
+    doc_type: script
+    product: AISIAM
+    version: V6.0.11
+  - pattern: "corpus://**/*.xlsx"
+    doc_type: config
+    product: AISIAM
+    version: V6.0.11
+  - pattern: "corpus://**/*.yml"
+    doc_type: config
+    product: AISIAM
+    version: V6.0.11
+  - pattern: "inbox://faqs/**"
+    doc_type: faq
+    product: AISIAM
+    version: all
+  - pattern: "inbox://tickets/**"
+    doc_type: ticket
+    product: AISIAM
+    version: all
+  - pattern: "inbox://feishu_exports/**"
+    doc_type: manual
+    product: AISIAM
+    version: all
+
+defaults:
+  doc_type: manual
+  product: AISIAM
+  version: all
+  component: ""

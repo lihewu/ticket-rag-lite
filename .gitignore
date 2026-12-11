@@ -1,0 +1,26 @@
+# Python & Environments
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Secrets & Local Config
+.env
+
+# SQLite Database & WAL sidecars
+kb.sqlite*
+
+# Real business documents (prevent un-sanitized internal data from leaking to remote)
+kb_inbox/*
+!kb_inbox/TEMPLATE.md
+
+# Derived assets, backups & logs
+kb_assets/
+backups/
+logs/
+
+# OS / Editor
+.DS_Store
+Thumbs.db

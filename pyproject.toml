@@ -1,0 +1,9 @@
+[project]
+name = "yaxinwork-kb"
+version = "0.1.0"
+description = "Lightweight SQLite FTS5 + Embedding hybrid RAG knowledge base for AISIAM ticket bot"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

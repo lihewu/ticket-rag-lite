@@ -1,0 +1,1 @@
+"""Document format parsers registry."""
