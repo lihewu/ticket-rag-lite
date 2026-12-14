@@ -1,0 +1,73 @@
+from contextlib import closing
+
+import pytest
+from docx import Document
+from openpyxl import Workbook
+
+from scripts.backup_kb import backup
+from src import db
+from src.ingest import ingest, validate_inbox
+from src.parsers import PARSERS
+
+
+def test_formats(tmp_path):
+    word = Document()
+    word.styles.add_style("TOC 1", 1)
+    word.add_paragraph("skip this", "TOC 1")
+    word.add_heading("Title", 1)
+    word.add_paragraph("pwd=sample")
+    word.add_table(rows=1, cols=1).cell(0, 0).text = "cell text"
+    path = tmp_path / "word.docx"
+    word.save(path)
+    doc = PARSERS[".docx"](path, "corpus://word.docx", assets=tmp_path / "assets")
+    assert doc.stats["toc"] == 1 and doc.chunks[0].title_path == "Title"
+    assert doc.chunks[0].content == "pwd=[REDACTED]\ncell text"
+    book = Workbook()
+    book.active.append(["id", "message"])
+    for i in range(10):
+        book.active.append([i, "a" * 200])
+    path = tmp_path / "table.xlsx"
+    book.save(path)
+    chunks = PARSERS[".xlsx"](path, "corpus://table.xlsx").chunks
+    assert len(chunks) > 1 and all(c.content.startswith("id | message\n") for c in chunks)
+
+
+def test_sync_exclusions_and_backup(tmp_path):
+    corpus, inbox = tmp_path / "corpus", tmp_path / "inbox"
+    corpus.mkdir()
+    inbox.mkdir()
+    sql = corpus / "load.sql"
+    sql.write_text("-- SELECT 1\nINSERT INTO t VALUES ('; CREATE TABLE t');", "utf-8")
+    (corpus / "run.sh").write_text("check() {\nFTP_USER='dummy:sample'\n}", "utf-8")
+    (corpus / "plain_acl.yml").write_text("secretKey: sample", "utf-8")
+    (inbox / "TEMPLATE.md").write_text("ignore", "utf-8")
+    md = corpus / "guide.md"
+    md.write_text("## start\nalpha", "utf-8")
+    path = tmp_path / "test.sqlite"
+    with closing(db.connect(path)) as conn:
+        db.init_db(conn)
+
+        def sync():
+            return ingest(conn, corpus, inbox, logs=tmp_path / "logs")
+
+        assert sync()["files"] == 3
+        assert sync()["updated"] == 0
+        assert "sample" not in (tmp_path / "logs/redactions.jsonl").read_text("utf-8")
+        sql.write_text("CREATE TABLE t(id INT);", "utf-8")
+        md.write_text("## config\nbeta", "utf-8")
+        assert sync()["updated"] == 2
+        assert not conn.execute("SELECT 1 FROM chunks_fts WHERE chunks_fts MATCH 'alpha OR sample'").fetchone()
+        snap = backup(path, tmp_path / "copies")
+        md.rename(corpus / "a.template.md")
+        assert sync()["removed"] == 1
+        assert not conn.execute("SELECT 1 FROM chunks_fts WHERE chunks_fts MATCH 'beta'").fetchone()
+        with closing(db.connect(snap)) as copy:
+            assert copy.execute("SELECT count(*) FROM files").fetchone()[0] == 4
+        (inbox / "faqs").mkdir()
+        bad = inbox / "faqs" / "issue.md"
+        bad.write_text("---\ndoc_type: tickets\nproduct: AISIAM\n---\ninvalid", "utf-8")
+        with pytest.raises(ValueError):
+            validate_inbox(inbox)
+        with pytest.raises(ValueError):
+            sync()
+        assert conn.execute("SELECT count(*) FROM files").fetchone()[0] == 3

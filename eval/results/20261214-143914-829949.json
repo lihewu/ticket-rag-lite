@@ -1,0 +1,177 @@
+{
+  "top_k": 5,
+  "fingerprint": {
+    "parameters": "b5de73cef03be374ebe944b4877dfa8c63b33fb9359715b856c993a2a078d822",
+    "embedding_model": "BAAI/bge-m3",
+    "corpus": "dd66d4e79772cb2fd1c64e15269120582395f64db192543ab1874f8edb3e3d1c",
+    "questions": "c893d3882ced66aff1f0c871cb2a3ab5b060bd5ed4d90d72d3d85c61365a60ff"
+  },
+  "bm25": {
+    "available": true,
+    "hit_at_k": 0.7,
+    "mrr": 0.6166666666666667,
+    "in_scope": 20,
+    "false_match_rate": 1.0,
+    "out_of_scope": 5,
+    "details": [
+      {
+        "id": "KB01",
+        "rank": null,
+        "confidence": null,
+        "status": "low"
+      },
+      {
+        "id": "KB02",
+        "rank": 1,
+        "confidence": null,
+        "status": "low"
+      },
+      {
+        "id": "KB03",
+        "rank": 1,
+        "confidence": null,
+        "status": "low"
+      },
+      {
+        "id": "KB04",
+        "rank": 1,
+        "confidence": null,
+        "status": "low"
+      },
+      {
+        "id": "KB05",
+        "rank": null,
+        "confidence": null,
+        "status": "low"
+      },
+      {
+        "id": "KB06",
+        "rank": 1,
+        "confidence": null,
+        "status": "low"
+      },
+      {
+        "id": "KB07",
+        "rank": 1,
+        "confidence": null,
+        "status": "low"
+      },
+      {
+        "id": "KB08",
+        "rank": 1,
+        "confidence": null,
+        "status": "low"
+      },
+      {
+        "id": "KB09",
+        "rank": 1,
+        "confidence": null,
+        "status": "low"
+      },
+      {
+        "id": "KB10",
+        "rank": 2,
+        "confidence": null,
+        "status": "low"
+      },
+      {
+        "id": "KB11",
+        "rank": null,
+        "confidence": null,
+        "status": "low"
+      },
+      {
+        "id": "KB12",
+        "rank": 2,
+        "confidence": null,
+        "status": "low"
+      },
+      {
+        "id": "KB13",
+        "rank": 1,
+        "confidence": null,
+        "status": "low"
+      },
+      {
+        "id": "KB14",
+        "rank": 1,
+        "confidence": null,
+        "status": "low"
+      },
+      {
+        "id": "KB15",
+        "rank": 1,
+        "confidence": null,
+        "status": "low"
+      },
+      {
+        "id": "KB16",
+        "rank": null,
+        "confidence": null,
+        "status": "low"
+      },
+      {
+        "id": "KB17",
+        "rank": null,
+        "confidence": null,
+        "status": "low"
+      },
+      {
+        "id": "KB18",
+        "rank": null,
+        "confidence": null,
+        "status": "low"
+      },
+      {
+        "id": "KB19",
+        "rank": 3,
+        "confidence": null,
+        "status": "low"
+      },
+      {
+        "id": "KB20",
+        "rank": 1,
+        "confidence": null,
+        "status": "low"
+      },
+      {
+        "id": "KB21",
+        "rank": null,
+        "confidence": null,
+        "status": "low"
+      },
+      {
+        "id": "KB22",
+        "rank": null,
+        "confidence": null,
+        "status": "low"
+      },
+      {
+        "id": "KB23",
+        "rank": null,
+        "confidence": null,
+        "status": "low"
+      },
+      {
+        "id": "KB24",
+        "rank": null,
+        "confidence": null,
+        "status": "low"
+      },
+      {
+        "id": "KB25",
+        "rank": null,
+        "confidence": null,
+        "status": "low"
+      }
+    ]
+  },
+  "vector": {
+    "available": false,
+    "reason": "offline"
+  },
+  "hybrid": {
+    "available": false,
+    "reason": "offline"
+  }
+}

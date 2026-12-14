@@ -9,15 +9,43 @@
 
 ## 2. 配置与启动
 
-1. 复制 `.env.example` 为 `.env`，填入 `EMBEDDING_API_KEY`（默认使用硅基流动 SiliconFlow `BAAI/bge-m3`）。
-2. 增量入库（阶段 1 完成后可用）：
-   ```bat
-   scripts\run_ingest.bat
-   ```
-3. 启动工单 Bot HTTP 接口（`127.0.0.1:8765`，阶段 2 完成后可用）：
-   ```bat
-   scripts\start_api.bat
-   ```
+在工程根目录执行以下命令。默认从 `.env.example` 读取路径配置，实际密钥只写入本地 `.env`。无密钥也可用 SQLite 全文检索。
+
+### 2.1 离线运行
+
+```bat
+.venv\python.exe -m scripts.validate_inbox
+scripts\run_ingest.bat
+scripts\start_api.bat
+```
+
+- 两处资料来源分别为只读的 `CORPUS_ROOT` 和工程内的 `kb_inbox`。新增 FAQ、工单先复制模板至相应目录，填写 Frontmatter 并改用业务文件名。核验规则包括 `doc_type` 与 `product` 枚举。模板本身不会入库。
+- 普通入库只重建新增、变更文件，并同步移除已删除或被忽略的文件。更新解析逻辑、词典、脱敏规则或元数据映射后，使用 `scripts\run_ingest.bat --rebuild` 重新解析。仅在本机生成数据库、图片和脱敏位置记录。
+- `.venv\python.exe -m scripts.verify_corpus` 会检查封版语料数量及图片路径，并提取 DOCX 图片到 `kb_assets`。增加存量手册后应复核基线数字。
+- HTTP 服务只监听 `127.0.0.1:8765`。可用 `GET /v1/health` 查看本地状态、`GET /v1/sources` 获取来源和分类。`POST /v1/search` 请求示例如下。
+
+```json
+{"query":"Redis 集群建好后怎么验证？","mode":"hybrid","top_k":5,"filters":{"doc_type":["manual"]}}
+```
+
+缺少完整向量索引或向量服务超时时，混合检索会降级到 BM25。此时 `degraded=true`、`confidence=null`，最高只返回 `low`。主动指定 `bm25` 同样不给高置信度。低置信结果需人工核对，`no_match` 时不得直接引用步骤。
+
+MCP stdio 客户端的 command 使用工程内 `.venv\python.exe` 的绝对路径，args 传 `src\mcp_server.py` 的绝对路径。可调用 `search_kb`、`get_document_section` 和 `list_sources`。
+
+### 2.2 启用向量与评测
+
+仅在 `.env` 不存在时从 `.env.example` 复制一次。填写 `EMBEDDING_API_KEY` 后重启已有服务。请先核对服务地址、数据授权和本地脱敏结果。
+
+```bat
+.venv\python.exe -m scripts.probe_embedding
+scripts\run_ingest.bat --embed
+.venv\python.exe -m eval.health_check
+.venv\python.exe -m eval.run_eval
+```
+
+- 探测脚本只发送合成文本。显式 `--embed` 发送脱敏正文，按模型和内容哈希复用向量，中断后可重跑。建好索引后，hybrid 和 vector 模式会发送未缓存的脱敏查询。`GET /v1/health?probe=true` 会发送一次合成探测请求。联网调用可能计费。
+- 只跑本地基线使用 `.venv\python.exe -m eval.run_eval --offline`。评测按章节路径计算 Hit@K 和 MRR，库外误命中率统计返回 low 或 high 的占比。未实际跑通的模式标记为不可用。当前向量阈值仍需真实评测校准。
+- `eval.health_check` 默认仅报告失效题。显式添加 `--archive` 才将失效题移到 `eval/archived/`。单元测试使用 `.venv\python.exe -m pytest -q`，无需真实语料或密钥。
 
 ## 3. Git 与数据安全规范
 
@@ -37,4 +65,4 @@
 
 ## 5. 更换 Embedding 模型
 
-`meta` 表记录了当前索引使用的 `embedding_model` 与 `embedding_dim`。若在 `.env` 中更换模型，须重新运行全量向量重算，严禁不同模型向量混库计算。
+`meta` 表记录了当前索引使用的 `embedding_model` 与 `embedding_dim`。若在 `.env` 中更换模型，须重新运行 `scripts\run_ingest.bat --embed`，等待新模型向量全部写入并重启服务，严禁不同模型向量混库计算。

@@ -13,7 +13,7 @@ enums:
 
 # Default fallback when Frontmatter is absent (matched in order on POSIX rel_path)
 rules:
-  - pattern: "corpus://AISIAM产品V6.0.11部署手册/**"
+  - pattern: "corpus://AISIAM产品V6.0.11部署手册/*.md"
     doc_type: manual
     product: AISIAM
     version: V6.0.11

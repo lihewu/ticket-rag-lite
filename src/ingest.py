@@ -1,0 +1,124 @@
+"""本地增量入库。只有显式 --embed 才会向配置的服务发送脱敏正文。"""
+import argparse
+from contextlib import closing
+import hashlib
+import json
+from pathlib import Path
+
+from src import db
+from src.cleaner import read_text
+from src.config import DB_PATH, INBOX_DIR, LOG_DIR, settings
+from src.parsers import PARSERS
+from src.parsers.md_parser import frontmatter
+from src.sanitizer import sanitize
+
+
+def scan(root: Path, scheme: str):
+    if not root.is_dir():
+        raise FileNotFoundError(f"{scheme} 根目录不可访问，已取消同步")
+    for path in sorted(root.iterdir()):
+        yield from _visit(root, path, scheme)
+
+
+def _visit(root, path, scheme):
+    rel = path.relative_to(root).as_posix()
+    if path.is_symlink() or settings.is_ignored(rel) or not path.resolve().is_relative_to(root.resolve()):
+        return
+    if path.is_dir():
+        for child in sorted(path.iterdir()):
+            yield from _visit(root, child, scheme)
+    elif path.suffix.lower() in PARSERS and not path.name.startswith("~$"):
+        yield f"{scheme}://{rel}", path
+
+
+def metadata(rel, values):
+    if rel.startswith(("inbox://faqs/", "inbox://tickets/")):
+        if not rel.lower().endswith(".md") or not {"doc_type", "product"} <= values.keys():
+            raise ValueError("FAQ 与工单必须使用含 doc_type、product 的 Markdown 模板")
+    fields = settings.resolve_metadata(rel, values)
+    for key in ("version", "component"):
+        if not isinstance(fields[key], str):
+            raise ValueError(f"{key} 必须是字符串")
+        fields[key] = sanitize(fields[key])
+    return fields
+
+
+def validate_inbox(root=INBOX_DIR):
+    count = 0
+    for rel, path in scan(root, "inbox"):
+        values = frontmatter(read_text(path))[0] if path.suffix.lower() == ".md" else {}
+        metadata(rel, values)
+        count += 1
+    return count
+
+
+def ingest(conn, corpus=None, inbox=INBOX_DIR, *, rebuild=False, logs=LOG_DIR):
+    sources = dict(scan(corpus or settings.corpus_root, "corpus"))
+    sources.update(scan(inbox, "inbox"))
+    existing = {r["rel_path"]: r for r in conn.execute("SELECT * FROM files")}
+    removed = set(existing) - sources.keys()
+    pending = []
+    audit = []
+    for rel, path in sources.items():
+        with path.open("rb") as stream:
+            sha = hashlib.file_digest(stream, "sha256").hexdigest()
+        old = existing.get(rel)
+        if old and old["sha256"] == sha and old["abs_path"] == str(path) and not rebuild:
+            continue
+        parsed = PARSERS[path.suffix.lower()](path, rel)
+        fields = metadata(rel, parsed.metadata)
+        if not parsed.chunks:
+            if old:
+                removed.add(rel)
+            continue
+        pending.append((rel, path, sha, fields, parsed.chunks))
+        audit.extend({"file": rel, "line": n, "rule": kind} for n, kind in parsed.hits)
+
+    # 整轮解析和校验成功后才替换历史记录，任一写入失败整批回滚。
+    with db.transaction(conn):
+        conn.execute("INSERT OR IGNORE INTO meta VALUES ('schema_version','2.1')")
+        for rel in removed:
+            db.delete_file(conn, existing[rel]["id"])
+        for rel, path, sha, fields, chunks in pending:
+            file_id = conn.execute(
+                """INSERT INTO files(rel_path, abs_path, file_type, doc_type, product, version,
+                                      component, sha256, mtime, updated_at)
+                   VALUES (?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
+                   ON CONFLICT(rel_path) DO UPDATE SET abs_path=excluded.abs_path,
+                     doc_type=excluded.doc_type, product=excluded.product, version=excluded.version,
+                     component=excluded.component, sha256=excluded.sha256, mtime=excluded.mtime,
+                     updated_at=excluded.updated_at RETURNING id""",
+                (rel, str(path), path.suffix[1:].lower(), fields["doc_type"], fields["product"],
+                 fields["version"], fields["component"], sha, path.stat().st_mtime)
+            ).fetchone()[0]
+            db.delete_chunks(conn, file_id)
+            for index, chunk in enumerate(chunks):
+                db.insert_chunk(conn, file_id, index, chunk.content, title_path=chunk.title_path,
+                                location=chunk.location, images=chunk.images)
+    if audit:
+        logs.mkdir(exist_ok=True, parents=True)
+        with (logs / "redactions.jsonl").open("a", encoding="utf-8") as stream:
+            for row in audit:
+                stream.write(json.dumps(row, ensure_ascii=False) + "\n")
+    return {"updated": len(pending), "removed": len(removed),
+            "files": conn.execute("SELECT count(*) FROM files").fetchone()[0],
+            "chunks": conn.execute("SELECT count(*) FROM chunks").fetchone()[0]}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--rebuild", action="store_true", help="重新解析全部文档")
+    parser.add_argument("--embed", action="store_true", help="联网补齐缺失向量")
+    args = parser.parse_args()
+    if args.embed and not settings.embedding_api_key:
+        parser.error("请在本地 .env 填写 EMBEDDING_API_KEY")
+    with closing(db.connect(DB_PATH)) as conn:
+        db.init_db(conn)
+        print(ingest(conn, rebuild=args.rebuild))
+        if args.embed:
+            from src.embedder import Embedder
+            print("embedded", Embedder().populate(conn))
+
+
+if __name__ == "__main__":
+    main()
