@@ -71,3 +71,35 @@ def test_sync_exclusions_and_backup(tmp_path):
         with pytest.raises(ValueError):
             sync()
         assert conn.execute("SELECT count(*) FROM files").fetchone()[0] == 3
+
+
+def test_relocate_corpus_only_changes_abs_path(tmp_path, monkeypatch):
+    old, new, inbox = (tmp_path / d for d in ("old", "new", "inbox"))
+    inbox.mkdir()
+    for root in (old, new):
+        (root / "manual").mkdir(parents=True)
+        (root / "manual" / "a.md").write_text("# Test\nalpha", encoding="utf-8")
+
+    with closing(db.connect(":memory:")) as conn:
+        db.init_db(conn)
+        assert ingest(conn, old, inbox)["added"] == 1
+        before = dict(conn.execute("SELECT * FROM files").fetchone())
+        changes = conn.total_changes
+        with monkeypatch.context() as patch:
+            def unexpected_parse(*args):
+                pytest.fail("unchanged file was reparsed")
+
+            patch.setitem(PARSERS, ".md", unexpected_parse)
+            stats = ingest(conn, new, inbox)
+            assert stats["relocated"] == 1 and stats["updated"] == stats["removed"] == 0
+            assert conn.total_changes == changes + 1
+            expected = {**before, "abs_path": str(new / "manual" / "a.md")}
+            assert dict(conn.execute("SELECT * FROM files").fetchone()) == expected
+            assert ingest(conn, new, inbox)["relocated"] == 0
+
+        # 内容变更与迁移同时发生时仍须重新解析，并保留强制重建入口。
+        (old / "manual" / "a.md").write_text("# Test\nbeta", encoding="utf-8")
+        stats = ingest(conn, old, inbox)
+        assert stats["modified"] == 1 and stats["relocated"] == 0
+        assert conn.execute("SELECT content FROM chunks").fetchone()[0] == "beta"
+        assert ingest(conn, new, inbox, rebuild=True)["updated"] == 1

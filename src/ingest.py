@@ -57,13 +57,17 @@ def ingest(conn, corpus=None, inbox=INBOX_DIR, *, rebuild=False, logs=LOG_DIR):
     sources.update(scan(inbox, "inbox"))
     existing = {r["rel_path"]: r for r in conn.execute("SELECT * FROM files")}
     removed = set(existing) - sources.keys()
+    relocated = []
     pending = []
     audit = []
     for rel, path in sources.items():
         with path.open("rb") as stream:
             sha = hashlib.file_digest(stream, "sha256").hexdigest()
         old = existing.get(rel)
-        if old and old["sha256"] == sha and old["abs_path"] == str(path) and not rebuild:
+        # 相对路径和内容均未变时，迁移根目录只需刷新物理路径。
+        if old and old["sha256"] == sha and not rebuild:
+            if old["abs_path"] != str(path):
+                relocated.append((str(path), old["id"]))
             continue
         parsed = PARSERS[path.suffix.lower()](path, rel)
         fields = metadata(rel, parsed.metadata)
@@ -77,6 +81,7 @@ def ingest(conn, corpus=None, inbox=INBOX_DIR, *, rebuild=False, logs=LOG_DIR):
     # 整轮解析和校验成功后才替换历史记录，任一写入失败整批回滚。
     with db.transaction(conn):
         conn.execute("INSERT OR IGNORE INTO meta VALUES ('schema_version','2.1')")
+        conn.executemany("UPDATE files SET abs_path=? WHERE id=?", relocated)
         for rel in removed:
             db.delete_file(conn, existing[rel]["id"])
         for rel, path, sha, fields, chunks in pending:
@@ -100,7 +105,9 @@ def ingest(conn, corpus=None, inbox=INBOX_DIR, *, rebuild=False, logs=LOG_DIR):
         with (logs / "redactions.jsonl").open("a", encoding="utf-8") as stream:
             for row in audit:
                 stream.write(json.dumps(row, ensure_ascii=False) + "\n")
-    return {"updated": len(pending), "removed": len(removed),
+    added = sum(rel not in existing for rel, *_ in pending)
+    return {"updated": len(pending), "added": added, "modified": len(pending) - added,
+            "relocated": len(relocated), "removed": len(removed),
             "files": conn.execute("SELECT count(*) FROM files").fetchone()[0],
             "chunks": conn.execute("SELECT count(*) FROM chunks").fetchone()[0]}
 
@@ -114,10 +121,12 @@ def main():
         parser.error("请在本地 .env 填写 EMBEDDING_API_KEY")
     with closing(db.connect(DB_PATH)) as conn:
         db.init_db(conn)
-        print(ingest(conn, rebuild=args.rebuild))
+        stats = ingest(conn, rebuild=args.rebuild)
+        print("新增 {added}，更新 {modified}，路径变更 {relocated}，移除 {removed}。"
+              "共 {files} 份文档，{chunks} 个片段。".format(**stats))
         if args.embed:
             from src.embedder import Embedder
-            print("embedded", Embedder().populate(conn))
+            print(f"新增向量 {Embedder().populate(conn)} 条。")
 
 
 if __name__ == "__main__":

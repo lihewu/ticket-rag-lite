@@ -35,7 +35,8 @@
 - **入库/查询双向脱敏与测试夹具（D6/D11）**：`sanitizer.py` 同时作用于入库与查询侧（包含按命令上下文识别 `-p`/`-u` 规则）；单元测试夹具放 `tests/fixtures/`，严禁依赖外部只读语料。
 
 ### 2. 原始语料目录严格只读
-- 存量原始文档目录 `D:\Code_Data\agy_projects\亚信Work\` **严格只读，绝不创建、修改或删除其中任何文件**。
+- 存量原始文档目录 `D:\YaxinWork\Application\TrustWorkSpace\Knowledge_Base\` **严格只读，绝不创建、修改或删除其中任何文件**。
+- 迁移前的原目录同样只读并保留，由用户自行决定是否清理。保持 `corpus://` 相对路径不变。
 
 ### 3. 运行时与依赖安装限制
 - 固定使用项目本地独立 Python 环境：`D:\Code_Data\WorkProjects\Yaxin\Yaxinwork_KB\.venv\python.exe`（Python 3.11.18 / SQLite 3.54.1，11 个核心与测试包已安装并锁版于 `requirements.txt` / `requirements-dev.txt`）。

@@ -5,11 +5,17 @@
 ## 1. 环境说明
 
 - 本项目使用通过 `conda create -p D:\Code_Data\WorkProjects\Yaxin\Yaxinwork_KB\.venv python=3.11` 创建的**完全自包含本地环境**，不依赖全局 Python 3.9 或其他 Conda 环境（解释器位于 `.venv\python.exe`）。
-- 原始存量语料目录 `D:\Code_Data\agy_projects\亚信Work` 始终保持**只读**，路径配置于 `.env` 的 `CORPUS_ROOT`。
+- 原始存量语料目录 `D:\YaxinWork\Application\TrustWorkSpace\Knowledge_Base` 始终保持**只读**，路径配置于 `.env` 的 `CORPUS_ROOT`。
 
 ## 2. 配置与启动
 
 在工程根目录执行以下命令。默认从 `.env.example` 读取路径配置，实际密钥只写入本地 `.env`。无密钥也可用 SQLite 全文检索。
+
+### 双击同步和备份
+
+在资源管理器中双击 `scripts\sync_kb.bat`，也可以为它创建桌面快捷方式。配置好本机 `.env` 后，脚本自动回到工程根目录，执行增量入库并仅对当前模型缺失的正文哈希补算向量，可能产生 API 费用。成功后创建在线备份，窗口保留新增、更新、路径变更、移除、片段及新增向量统计和快照位置。入库失败会跳过备份，修复后可以重试。
+
+迁移存量语料时保留相对目录层级。内容哈希与 `corpus://` 路径未变的文件仅更新 `files.abs_path`，保留原有片段 ID、FTS 索引和向量。只需离线刷新路径时运行下方的 `run_ingest.bat`。
 
 ### 2.1 离线运行
 
