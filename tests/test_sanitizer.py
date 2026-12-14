@@ -42,6 +42,35 @@ def test_non_credentials(text):
     assert sanitize(text) == text
 
 
+@pytest.mark.parametrize("assignment", [
+    "MYSQL_PASS=sample", "export REDIS_PASS='sample with spaces'",
+    'NACOS_PASS="sample"', "app_db_pass = sample",
+    "FTP_USER='dummy:sample'", 'export MIRROR_USER="dummy:sample with spaces"',
+    "repo_user=dummy:sample", "FTP_USER=\"${MYSQL_USER:-dummy}:sample\"",
+])
+def test_shell_assignment_masks_entire_value(assignment):
+    expected = assignment.split("=", 1)[0] + "=" + (" " if "= " in assignment else "") + MASK
+    assert sanitize(assignment) == sanitize_query(assignment) == expected
+    assert sanitize(expected) == expected
+
+
+@pytest.mark.parametrize("text", [
+    "PASS_CNT=4", "MYSQL_PASS_CNT=7", "BYPASS=on", "MYSQL_USER=demo",
+    "echo ${MYSQL_USER:-default}", 'MYSQL_USER="${MYSQL_USER:-default}"',
+    "FTP_USER=${MYSQL_USER:-default}", "export FTP_USER='dummy' # note: text",
+])
+def test_shell_counters_and_plain_users_are_preserved(text):
+    assert sanitize(text) == sanitize_query(text) == text
+
+
+def test_shell_assignment_and_curl_are_independently_redacted():
+    text = "PASS_CNT=1\nFTP_USER='dummy:sample'\ncurl -u \"$FTP_USER\" https://host"
+    hits = []
+    result = sanitize(text, on_hit=lambda line, kind: hits.append((line, kind)))
+    assert result == f"PASS_CNT=1\nFTP_USER={MASK}\ncurl -u {MASK} https://host"
+    assert sorted(hits) == [(2, "user_assignment"), (3, "option")]
+
+
 def test_audit_has_only_locations_and_categories():
     text = "set -u\ncurl -u sample\nssh -p 2222 host\nmysql -p 1234"
     rows = review_options(text)

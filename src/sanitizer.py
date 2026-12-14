@@ -16,7 +16,7 @@ _URL = re.compile(r"(?<![a-z0-9+.-])(?P<prefix>[a-z][a-z0-9+.-]*://)[^/\s?#]+@",
 # 不跨行吞掉下一条命令。引号内允许空格、转义符及分隔符。
 _QUOTED = r'''"(?:\\[^\r\n]|[^"\\\r\n])*(?:"|$)|'[^'\r\n]*(?:'|$)'''
 _VALUE = rf'''(?:{_QUOTED}|\[REDACTED\]|[^\s,;&|"'<>}}]+)'''
-_KEY = (r"(?:password|passwd|pwd|secret(?:[_-]?key)?|api(?:\\?[_-])?key|token|"
+_KEY = (r"(?:password|passwd|(?<=_)pass|pwd|secret(?:[_-]?key)?|api(?:\\?[_-])?key|token|"
         r"access[_-]?key(?:[_-]?(?:id|secret))?)")
 _FIELD = re.compile(
     r"""(?P<prefix>(?<![a-z0-9_-])["']?"""
@@ -27,6 +27,12 @@ _FIELD = re.compile(
 )
 _CONTINUATION = r"(?:\\\r?\n[ \t]*)*"
 _ARGUMENT = rf"""(?:{_QUOTED}|\[REDACTED\]|[^\s;|&<>]+)"""
+# 仅匹配赋值。Bash 参数展开中的 :-、:= 等操作符不是账号与密码的分隔符。
+_USER_ASSIGNMENT = re.compile(
+    r"(?P<prefix>(?<![\w-])[a-z_][a-z0-9_]*_user[ \t]*=[ \t]*)"
+    rf"(?P<value>{_ARGUMENT})", re.I | re.M
+)
+_DEFAULT_OPERATOR = re.compile(r"(\$\{[a-zA-Z_]\w*):[-+=?]")
 _LONG = re.compile(
     rf"(?P<prefix>--(?:{_KEY}|user)(?:[ \t]*=[ \t]*|[ \t]+))"
     rf"(?P<continuation>{_CONTINUATION})(?P<value>{_ARGUMENT})", re.I | re.M
@@ -96,7 +102,13 @@ def _short(match: re.Match) -> str:
 def sanitize(text: str, *, on_hit: Callable[[int, str], None] | None = None) -> str:
     """整篇文档须在切分前处理，以免跨块私钥泄漏。查询同样在向量化前调用。"""
     def replace(match: re.Match) -> str:
-        if rule is _SHORT:
+        if rule is _USER_ASSIGNMENT:
+            value = _DEFAULT_OPERATOR.sub(r"\1", match["value"].strip("\"'"))
+            user, _, password = value.partition(":")
+            if not user or not password:
+                return match[0]
+            result = match["prefix"] + MASK
+        elif rule is _SHORT:
             result = _short(match)
         elif rule is _PRIVATE:
             # 保留行数便于日志、标题与行号回溯。
@@ -108,7 +120,8 @@ def sanitize(text: str, *, on_hit: Callable[[int, str], None] | None = None) -> 
             on_hit(match.string.count("\n", 0, match.start()) + 1, kind)
         return result
 
-    for kind, rule in (("private_key", _PRIVATE), ("url", _URL), ("argument", _LONG),
+    for kind, rule in (("private_key", _PRIVATE), ("url", _URL),
+                       ("user_assignment", _USER_ASSIGNMENT), ("argument", _LONG),
                        ("option", _SHORT), ("field", _FIELD), ("auth", _AUTH)):
         text = rule.sub(replace, text)
     return text
