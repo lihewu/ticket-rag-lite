@@ -17,6 +17,7 @@ from src.retriever import get_retriever
 
 def evaluate(engine, questions, mode, k):
     hits = reciprocal = wrong = positive = negative = 0
+    abstained = accepted_hits = high = high_correct = 0
     details = []
     for question in questions:
         response = engine.search(question["question"], k, mode, question["filters"])
@@ -25,12 +26,17 @@ def evaluate(engine, questions, mode, k):
         expected = {(s["rel_path"], s["title_path"]) for s in question["expected_sources"]}
         rank = next((i for i, row in enumerate(response["results"], 1)
                      if (row["rel_path"], row["title_path"]) in expected), None)
+        if response["hit_status"] == "high":
+            high += 1
+            high_correct += rank == 1 and not question["should_abstain"]
         if question["should_abstain"]:
             negative += 1
             wrong += response["hit_status"] != "no_match"
         else:
             positive += 1
+            abstained += response["hit_status"] == "no_match"
             if rank:
+                accepted_hits += response["hit_status"] != "no_match"
                 hits += 1
                 reciprocal += 1 / rank
         details.append(dict(id=question["id"], rank=rank, confidence=response["confidence"],
@@ -38,6 +44,8 @@ def evaluate(engine, questions, mode, k):
     return {"available": True, "hit_at_k": hits / positive if positive else None,
             "mrr": reciprocal / positive if positive else None, "in_scope": positive,
             "false_match_rate": wrong / negative if negative else None, "out_of_scope": negative,
+            "in_scope_abstentions": abstained, "high": high, "high_correct_at_1": high_correct,
+            "accepted_hit_at_k": accepted_hits / positive if positive else None,
             "details": details}
 
 
@@ -48,7 +56,7 @@ def run(k=5, offline=False):
         raise ValueError("请先检查评测集与来源")
     hashes = sorted({r[0] for r in engine.conn.execute("SELECT sha256 FROM files WHERE status='active'")})
     params = json.dumps({"retrieval": settings.retrieval, "top_k": k}, sort_keys=True)
-    result = {"top_k": k, "fingerprint": {
+    result = {"top_k": k, "retrieval": settings.retrieval, "fingerprint": {
         "parameters": hashlib.sha256(params.encode()).hexdigest(),
         "embedding_model": settings.embedding_model,
         "corpus": hashlib.sha256("".join(hashes).encode()).hexdigest(),

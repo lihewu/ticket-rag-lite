@@ -43,8 +43,8 @@ scripts\run_ingest.bat --embed
 .venv\python.exe -m eval.run_eval
 ```
 
-- 探测脚本只发送合成文本。显式 `--embed` 发送脱敏正文，按模型和内容哈希复用向量，中断后可重跑。建好索引后，hybrid 和 vector 模式会发送未缓存的脱敏查询。`GET /v1/health?probe=true` 会发送一次合成探测请求。联网调用可能计费。
-- 只跑本地基线使用 `.venv\python.exe -m eval.run_eval --offline`。评测按章节路径计算 Hit@K 和 MRR，库外误命中率统计返回 low 或 high 的占比。未实际跑通的模式标记为不可用。当前向量阈值仍需真实评测校准。
+- 探测脚本只发送合成文本。本地脱敏覆盖数据库密码命令和中文凭据说明，向量请求另行遮盖 IPv4、网络地址、账号与疑似随机串。正则不能保证识别全部敏感数据。显式 `--embed` 发送脱敏正文，按模型和内容哈希复用向量，中断后可重跑。建好索引后，hybrid 和 vector 模式会发送未缓存的脱敏查询。`GET /v1/health?probe=true` 会发送一次合成探测请求。联网调用可能计费。
+- 只跑本地基线使用 `.venv\python.exe -m eval.run_eval --offline`。评测按章节路径计算 Hit@K 和 MRR，库外误命中率统计返回 low 或 high 的占比。未实际跑通的模式标记为不可用。`accepted_hit_at_k` 同时要求前 K 命中和未被拒答，`in_scope_abstentions` 统计库内拒答。当前阈值用 20 道部署手册题和 5 道库外题初步校准，尚需用独立工单验证。
 - `eval.health_check` 默认仅报告失效题。显式添加 `--archive` 才将失效题移到 `eval/archived/`。单元测试使用 `.venv\python.exe -m pytest -q`，无需真实语料或密钥。
 
 ## 3. Git 与数据安全规范

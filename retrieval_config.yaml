@@ -1,17 +1,18 @@
 # Retrieval & chunking parameters (hashed into eval/results/*.json config fingerprint)
 rrf:
-  k: 60
+  k: 1
   w_bm25: 1.0
-  w_vec: 1.0
+  w_vec: 0.75
 
 recall:
   min_top_n: 20
   top_k_multiplier: 3
 
-# Placeholder thresholds - MUST be calibrated on eval/eval_questions.jsonl in Phase 1
+# Provisional BAAI/bge-m3 calibration on 20 in-scope and 5 out-of-scope questions.
+# Re-evaluate on independent tickets before relying on high-confidence responses.
 thresholds:
-  t_high: 0.72
-  t_low: 0.45
+  t_high: 0.75
+  t_low: 0.62
 
 chunking:
   target_min: 400

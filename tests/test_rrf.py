@@ -12,8 +12,13 @@ from src.retriever import Retriever, rrf, status
 
 
 def test_score_and_thresholds():
-    assert rrf(1, 2) == pytest.approx(1 / 61 + 1 / 62)
-    assert rrf(None, 3) == pytest.approx(1 / 63)
+    config = settings.retrieval["rrf"]
+    k = config["k"]
+    assert rrf(1, 2) == pytest.approx(config["w_bm25"] / (k + 1) + config["w_vec"] / (k + 2))
+    assert rrf(None, 3) == pytest.approx(config["w_vec"] / (k + 3))
+    low = settings.retrieval["thresholds"]["t_low"]
+    assert status(low, True) == "low"
+    assert status(low - 1e-6, True) == "no_match"
     assert status(None, False) == "no_match"
     assert status(None, True) == "low"
     assert status(0.1, True) == "no_match"
@@ -117,3 +122,15 @@ def test_invalid_payload(data):
     client = fake_client(lambda req: httpx.Response(200, json={"data": data}))
     with pytest.raises(EmbeddingUnavailable):
         client.request(["synthetic"])
+
+
+def test_embedding_request_uses_remote_redaction():
+    def handler(request):
+        sent = json.loads(request.content)["input"]
+        assert len(sent) == 1
+        for fragment in ("10.2.3.4", "sample", "example.invalid"):
+            assert fragment not in sent[0]
+        return httpx.Response(200, json={"data": [{"index": 0, "embedding": [3, 4]}]})
+
+    client = fake_client(handler)
+    client.request(["redis-cli -h 10.2.3.4 -p 6379 -a sample\nhttps://example.invalid/demo"])

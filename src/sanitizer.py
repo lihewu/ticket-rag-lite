@@ -38,6 +38,21 @@ _LONG = re.compile(
     rf"(?P<continuation>{_CONTINUATION})(?P<value>{_ARGUMENT})", re.I | re.M
 )
 _AUTH = re.compile(r"(?P<prefix>\b(?:Bearer|Basic)[ \t]+)[\w.+/=-]+", re.I)
+_DATABASE = re.compile(
+    r"(?P<prefix>(?:\b(?:requirepass|masterauth|auth_pass|identified[ \t]+(?:with[ \t]+\w+[ \t]+)?by)"
+    r"|(?:^|[ \t])--auth)[ \t]+)"
+    rf"(?:{_QUOTED}|\[REDACTED\]|[^\s;]+)", re.I | re.M
+)
+_REDIS = re.compile(
+    r"(?P<prefix>\bredis-cli(?:[^\r\n;|]|\\\r?\n)*?[ \t]-a[ \t]+)"
+    rf"{_ARGUMENT}", re.I | re.M
+)
+_CN_CREDENTIAL = re.compile(
+    r"(?P<prefix>(?:口令|密码|密钥|账号密码|帐号密码)[ \t]*(?:为|是|[:：=])[ \t]*)"
+    rf"(?:{_QUOTED}|\[REDACTED\]|[^\s，。；、,;]+)", re.M
+)
+# 说明文、脚本等处有未加字段名的重复凭据。
+_COMPOUND = re.compile(r"(?P<prefix>)[a-zA-Z0-9_!#%-]+(?:@[a-zA-Z0-9_!#%-]+){2,}")
 _OPTION = re.compile(r"(?<!\S)-[pu](?=\s|$)")
 _SHORT = re.compile(
     r"(?<!\S)(?P<flag>-[pu])(?![ \t]+-[up])(?P<gap>[ \t]*(?:=[ \t]*)?)"
@@ -122,13 +137,48 @@ def sanitize(text: str, *, on_hit: Callable[[int, str], None] | None = None) -> 
 
     for kind, rule in (("private_key", _PRIVATE), ("url", _URL),
                        ("user_assignment", _USER_ASSIGNMENT), ("argument", _LONG),
-                       ("option", _SHORT), ("field", _FIELD), ("auth", _AUTH)):
+                       ("option", _SHORT), ("field", _FIELD), ("auth", _AUTH),
+                       ("database", _DATABASE), ("redis", _REDIS),
+                       ("cn_credential", _CN_CREDENTIAL), ("compound", _COMPOUND)):
         text = rule.sub(replace, text)
     return text
 
 
 def sanitize_query(query: str) -> str:
     return sanitize(query)
+
+
+# 本地定位地址保留在知识库。向量接口额外隐藏网络地址、登录名和长随机串。
+_REMOTE_ID = re.compile(
+    r"(?:[a-z][\w+.-]*://)[^\s，。<>\"']+"
+    r"|(?<!\d)(?:\d{1,3}\.){3}\d{1,3}(?!\d)"
+    r"|(?<!\d)1[3-9]\d{9}(?!\d)"
+    r"|[a-z0-9_.%+-]*@[a-z0-9_.@+-]*"
+    r"|(?:[a-z0-9-]+\.)+(?:com|cn|net|org|local|internal|corp|io)\b"
+    r"|(?:sk-|AKIA)[a-z0-9_-]{12,}|[a-z0-9+/]{28,}={0,2}", re.I
+)
+_REMOTE_MIXED = re.compile(
+    r"(?<![A-Za-z0-9!@#$%])(?=[A-Za-z0-9!@#$%]{8,})(?=[A-Za-z0-9!@#$%]*\d)"
+    r"(?=[A-Za-z0-9!@#$%]*[A-Za-z])"
+    r"(?:(?=[A-Za-z0-9!@#$%]*[!@#$%])|(?=[A-Za-z0-9]*[A-Z])(?=[A-Za-z0-9]*[a-z])"
+    r"(?=[A-Za-z0-9]{10,}))[A-Za-z0-9!@#$%]+"
+)
+_REMOTE_ACCOUNT = re.compile(
+    r"""(?P<prefix>(?:user(?:name)?|账户|账号|帐号|用户名)"""
+    rf"""["']?[ \t]*[:：=][ \t]*){_VALUE}""", re.I | re.M
+)
+_REMOTE_SECRET = re.compile(
+    r"""(?i)(?P<prefix>[a-z0-9_.-]*(?:passw(?:or)?d|secret|token|accesskey|api_key|pwd)"""
+    r"""[a-z0-9_.-]*["']?[ \t]*[:=][ \t]*)[^\s,;]+"""
+)
+
+
+def embedding_text(text: str) -> str:
+    """正文与查询共用最后一道出网检查，避免向服务发送定位信息。"""
+    safe = sanitize(text)
+    for rule in (_REMOTE_ACCOUNT, _REMOTE_SECRET):
+        safe = rule.sub(r"\g<prefix>" + MASK, safe)
+    return _REMOTE_MIXED.sub(MASK, _REMOTE_ID.sub(MASK, safe))
 
 
 def write_review() -> Path:

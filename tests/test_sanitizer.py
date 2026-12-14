@@ -98,3 +98,36 @@ def test_local_review_excludes_ignored_files_and_preserves_checks(tmp_path, monk
     assert "sample" not in rows and "b.sh" not in rows and "a.sh L1" in rows
     with pytest.raises(FileExistsError):
         sanitizer.write_review()
+
+
+@pytest.mark.parametrize("line", [
+    "requirepass sample", "masterauth sample", "auth_pass sample",
+    "redis-cli -h localhost -p 6379 -a 'space sample' ping",
+    "redis-cli --cluster create x \\\n -a sample", "redis-cli --auth sample",
+    "IDENTIFIED BY 'space sample';", "identified with plugin by 'sample'",
+    "登录密码为sample，登录后修改", "密码：sample", "dummy@sample@123",
+])
+def test_database_and_manual_redaction(line):
+    result = sanitize(line)
+    assert "sample" not in result and MASK in result
+    assert sanitize_query(result) == result
+
+
+def test_embedding_boundary_only():
+    from src.sanitizer import embedding_text
+
+    text = "Redis 10.1.2.3 https://host.invalid/a username=sample\n账号：demo dummy@example.org"
+    assert "10.1.2.3" in sanitize(text)
+    safe = embedding_text(text)
+    assert not any(s in safe for s in ("10.1", "host.invalid", "sample", "demo", "dummy"))
+    assert "Redis" in safe
+    assert embedding_text("V6.0.11 iam_imc") == "V6.0.11 iam_imc"
+    assert sanitize("redis-cli -p 6379 ping") == "redis-cli -p 6379 ping"
+
+
+def test_remote_only_opaque_values():
+    from src.sanitizer import embedding_text
+
+    safe = embedding_text("dbUser=example syntheticTest83 aaaa!1234 用户@域名")
+    assert all(part not in safe for part in ("=example", "syntheticTest83", "aaaa!1234", "@"))
+    assert embedding_text("V6.0.11 Redis 6379") == "V6.0.11 Redis 6379"

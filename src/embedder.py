@@ -7,7 +7,7 @@ import numpy as np
 
 from src import db
 from src.config import settings
-from src.sanitizer import sanitize, sanitize_query
+from src.sanitizer import embedding_text, sanitize_query
 
 
 class EmbeddingUnavailable(RuntimeError):
@@ -33,7 +33,7 @@ class Embedder:
         if not 1 <= len(texts) <= self.config.embedding_batch_size:
             raise ValueError("向量批次大小无效")
         url = self.config.embedding_base_url + "/embeddings"
-        payload = {"model": self.model, "input": [sanitize(t) for t in texts]}
+        payload = {"model": self.model, "input": [embedding_text(t) for t in texts]}
         headers = {"Authorization": "Bearer " + self.config.embedding_api_key}
         with httpx.Client(timeout=self.config.embedding_timeout_seconds,
                           transport=self.transport, follow_redirects=False) as client:

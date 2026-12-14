@@ -25,6 +25,7 @@ def test_offline_api_and_eval(tmp_path, monkeypatch):
         assert not stale(conn, questions)
         stats = evaluate(engine, questions, "bm25", 5)
         assert stats["hit_at_k"] == stats["mrr"] == 1 and stats["false_match_rate"] == 0
+        assert stats["accepted_hit_at_k"] == 1 and stats["high"] == 0
         assert not evaluate(engine, questions, "hybrid", 5)["available"]
         changed = dict(item, expected_sources=[{"rel_path": "inbox://a.md", "title_path": "missing"}])
         assert stale(conn, [changed]) == [changed]
