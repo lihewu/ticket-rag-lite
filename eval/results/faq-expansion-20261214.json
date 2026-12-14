@@ -1,0 +1,309 @@
+{
+  "evaluation": "Frozen deployment-source labels after FAQ expansion",
+  "top_k": 5,
+  "notes": [
+    "Hit@5 and MRR score original deployment sections only, not all acceptable FAQ answers.",
+    "Existing negative labels describe the original corpus. Non-rejection of an old negative is a review signal, not verified answer quality.",
+    "Filtering excludes FAQ candidates but BM25 still uses corpus-wide FTS statistics.",
+    "All evaluation queries used the local cache. No FAQ text or query text in this report."
+  ],
+  "before": {
+    "files": 9,
+    "chunks": 707,
+    "vectors": 665,
+    "corpus_sha256": "dd66d4e79772cb2fd1c64e15269120582395f64db192543ab1874f8edb3e3d1c"
+  },
+  "after": {
+    "files": 1121,
+    "chunks": 1840,
+    "vectors": 1797,
+    "corpus_sha256": "1126cecdd4adb4aae89e3f5cdc0822a494eeb7d48f2dbd9b1d5238abef7c80a6"
+  },
+  "embedding_model": "BAAI/bge-m3",
+  "retrieval": {
+    "rrf": {
+      "k": 1,
+      "w_bm25": 1,
+      "w_vec": 0.75
+    },
+    "recall": {
+      "min_top_n": 20,
+      "top_k_multiplier": 3
+    },
+    "thresholds": {
+      "t_high": 0.75,
+      "t_low": 0.62
+    },
+    "chunking": {
+      "target_min": 400,
+      "target_max": 800,
+      "hard_max": 1200,
+      "overlap": 80
+    }
+  },
+  "added": {
+    "faq_files": 1112,
+    "faq_chunks": 1133,
+    "unique_embeddings": 1132,
+    "batches": 36,
+    "held_out": 32
+  },
+  "real_faqs": {
+    "questions_sha256": "650843c3ef020175662f012a5c42bda6ac78d186e70986e65df0ea547a27772e",
+    "in_scope": 16,
+    "out_of_scope": 10,
+    "baseline": {
+      "filters": {},
+      "hybrid-1": {
+        "top1": 9,
+        "top5": 11,
+        "accepted_top5": 9,
+        "false_refusals": 3,
+        "high": 0,
+        "high_top1": 0,
+        "mrr_at_5": 0.625,
+        "high_original_negatives": 0,
+        "accepted_original_negatives": 2
+      }
+    },
+    "expanded": {
+      "filters": {},
+      "bm25": {
+        "top1": 3,
+        "top5": 9,
+        "accepted_top5": 9,
+        "false_refusals": 0,
+        "high": 0,
+        "high_top1": 0,
+        "mrr_at_5": 0.335417,
+        "high_original_negatives": 0,
+        "accepted_original_negatives": 10
+      },
+      "vector": {
+        "top1": 4,
+        "top5": 7,
+        "accepted_top5": 7,
+        "false_refusals": 1,
+        "high": 0,
+        "high_top1": 0,
+        "mrr_at_5": 0.3125,
+        "high_original_negatives": 0,
+        "accepted_original_negatives": 8
+      },
+      "hybrid-1": {
+        "top1": 5,
+        "top5": 9,
+        "accepted_top5": 9,
+        "false_refusals": 1,
+        "high": 0,
+        "high_top1": 0,
+        "mrr_at_5": 0.392708,
+        "high_original_negatives": 0,
+        "accepted_original_negatives": 8,
+        "low_threshold_sweep": [
+          {
+            "t_low": 0.6,
+            "accepted_top5": 9,
+            "false_refusals": 1,
+            "accepted_original_negatives": 9
+          },
+          {
+            "t_low": 0.62,
+            "accepted_top5": 9,
+            "false_refusals": 1,
+            "accepted_original_negatives": 8
+          },
+          {
+            "t_low": 0.65,
+            "accepted_top5": 8,
+            "false_refusals": 2,
+            "accepted_original_negatives": 5
+          },
+          {
+            "t_low": 0.68,
+            "accepted_top5": 8,
+            "false_refusals": 6,
+            "accepted_original_negatives": 4
+          },
+          {
+            "t_low": 0.7,
+            "accepted_top5": 6,
+            "false_refusals": 9,
+            "accepted_original_negatives": 3
+          }
+        ]
+      },
+      "hybrid-20": {
+        "top1": 5,
+        "top5": 7,
+        "accepted_top5": 7,
+        "false_refusals": 1,
+        "high": 0,
+        "high_top1": 0,
+        "mrr_at_5": 0.375,
+        "high_original_negatives": 0,
+        "accepted_original_negatives": 8
+      },
+      "hybrid-60": {
+        "top1": 5,
+        "top5": 7,
+        "accepted_top5": 7,
+        "false_refusals": 1,
+        "high": 0,
+        "high_top1": 0,
+        "mrr_at_5": 0.375,
+        "high_original_negatives": 0,
+        "accepted_original_negatives": 8
+      }
+    },
+    "deployment_only": {
+      "filters": {
+        "doc_type": [
+          "manual",
+          "script",
+          "config"
+        ]
+      },
+      "hybrid-1": {
+        "top1": 6,
+        "top5": 12,
+        "accepted_top5": 10,
+        "false_refusals": 3,
+        "high": 0,
+        "high_top1": 0,
+        "mrr_at_5": 0.522917,
+        "high_original_negatives": 0,
+        "accepted_original_negatives": 2
+      }
+    }
+  },
+  "smoke": {
+    "questions_sha256": "c893d3882ced66aff1f0c871cb2a3ab5b060bd5ed4d90d72d3d85c61365a60ff",
+    "in_scope": 20,
+    "out_of_scope": 5,
+    "baseline": {
+      "filters": {},
+      "hybrid-1": {
+        "top1": 11,
+        "top5": 17,
+        "accepted_top5": 14,
+        "false_refusals": 3,
+        "high": 1,
+        "high_top1": 1,
+        "mrr_at_5": 0.653333,
+        "high_original_negatives": 0,
+        "accepted_original_negatives": 0
+      }
+    },
+    "expanded": {
+      "filters": {},
+      "bm25": {
+        "top1": 9,
+        "top5": 15,
+        "accepted_top5": 15,
+        "false_refusals": 0,
+        "high": 0,
+        "high_top1": 0,
+        "mrr_at_5": 0.545,
+        "high_original_negatives": 0,
+        "accepted_original_negatives": 5
+      },
+      "vector": {
+        "top1": 6,
+        "top5": 12,
+        "accepted_top5": 10,
+        "false_refusals": 3,
+        "high": 1,
+        "high_top1": 1,
+        "mrr_at_5": 0.441667,
+        "high_original_negatives": 0,
+        "accepted_original_negatives": 1
+      },
+      "hybrid-1": {
+        "top1": 11,
+        "top5": 16,
+        "accepted_top5": 13,
+        "false_refusals": 3,
+        "high": 1,
+        "high_top1": 1,
+        "mrr_at_5": 0.629167,
+        "high_original_negatives": 0,
+        "accepted_original_negatives": 1,
+        "low_threshold_sweep": [
+          {
+            "t_low": 0.6,
+            "accepted_top5": 14,
+            "false_refusals": 2,
+            "accepted_original_negatives": 2
+          },
+          {
+            "t_low": 0.62,
+            "accepted_top5": 13,
+            "false_refusals": 3,
+            "accepted_original_negatives": 1
+          },
+          {
+            "t_low": 0.65,
+            "accepted_top5": 11,
+            "false_refusals": 7,
+            "accepted_original_negatives": 0
+          },
+          {
+            "t_low": 0.68,
+            "accepted_top5": 8,
+            "false_refusals": 11,
+            "accepted_original_negatives": 0
+          },
+          {
+            "t_low": 0.7,
+            "accepted_top5": 7,
+            "false_refusals": 13,
+            "accepted_original_negatives": 0
+          }
+        ]
+      },
+      "hybrid-20": {
+        "top1": 7,
+        "top5": 14,
+        "accepted_top5": 12,
+        "false_refusals": 3,
+        "high": 1,
+        "high_top1": 1,
+        "mrr_at_5": 0.451667,
+        "high_original_negatives": 0,
+        "accepted_original_negatives": 1
+      },
+      "hybrid-60": {
+        "top1": 7,
+        "top5": 13,
+        "accepted_top5": 11,
+        "false_refusals": 3,
+        "high": 1,
+        "high_top1": 1,
+        "mrr_at_5": 0.433333,
+        "high_original_negatives": 0,
+        "accepted_original_negatives": 1
+      }
+    },
+    "deployment_only": {
+      "filters": {
+        "doc_type": [
+          "manual",
+          "script",
+          "config"
+        ]
+      },
+      "hybrid-1": {
+        "top1": 10,
+        "top5": 16,
+        "accepted_top5": 13,
+        "false_refusals": 3,
+        "high": 1,
+        "high_top1": 1,
+        "mrr_at_5": 0.6,
+        "high_original_negatives": 0,
+        "accepted_original_negatives": 0
+      }
+    }
+  }
+}

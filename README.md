@@ -76,6 +76,18 @@ scripts\run_ingest.bat --embed
 3. 复核通过后，保持来源、抽样及补充词参数不变，将 `--preview` 换为 `--write <复核过的SHA256>`。生成 `kb_inbox/faqs/helpdesk/<产品>/*.md`，不覆盖有改动的文件。遇到过期文件须先人工核对。用 `.venv\python.exe -m scripts.validate_inbox` 验证。检索时显式传 `filters.product` 限定 AISIAM、老版本4A 或 AISCSA6.0，未传过滤条件时会跨产品搜索。
 4. 确认出网范围与批次数后再执行带 `--embed` 的入库或双击同步。不要提交导出、复核文件、业务 Markdown 或识别词表。
 
+### 2.4 扩库后的评测口径
+
+[2026-12-14 扩库前后对照](eval/results/faq-expansion-20261214.json) 沿用原有 26 题和 25 题标签。正式库已加入 1,112 份脱敏 FAQ。下表给出 26 题集混合检索 k=1 的结果。
+
+| 检索范围 | 原章节 Hit@5 | 命中且未拒答 | 库内误拒 | 原拒答题返回 low 或 high |
+|---|---:|---:|---:|---:|
+| 扩库前 | 11/16 | 9/16 | 3/16 | 2/10 |
+| 扩库后全库 | 9/16 | 9/16 | 1/16 | 8/10 |
+| 扩库后限定部署资料 | 12/16 | 10/16 | 3/16 | 2/10 |
+
+三组均无 high。新增 FAQ 可能提供原标签未收录的答案，8 道 low 仍需逐题复核。部署问题可传 `filters={"doc_type":["manual","script","config"]}`，FAQ 问题按已知产品过滤。过滤候选后 BM25 仍使用全表词频。扩库评测应另建包含 FAQ 来源的标签，保留原题集用于回归。
+
 ## 3. Git 与数据安全规范
 
 - **双远程仓库同步推送**：`origin` 已配置为同时推送 **GitHub**（`git@github.com:lihewu/ticket-rag-lite.git`）与 **Gitee**（`git@gitee.com:lihang828/ticket-rag-lite.git`），执行 `git push origin main` 即可一并更新两个远端；另设有独立别名 `github` / `gitee` 供单独排查使用。
