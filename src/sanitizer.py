@@ -1,0 +1,141 @@
+"""入库及查询共用的脱敏边界。日志与复核记录均不保存原文或参数值。"""
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+import re
+
+from src.cleaner import read_text
+from src.config import LOG_DIR, settings
+
+MASK = "[REDACTED]"
+_PRIVATE = re.compile(
+    r"-----BEGIN (?:[\w-]+ )*PRIVATE KEY-----.*?"
+    r"(?:-----END (?:[\w-]+ )*PRIVATE KEY-----|\Z)", re.I | re.S
+)
+_URL = re.compile(r"(?<![a-z0-9+.-])(?P<prefix>[a-z][a-z0-9+.-]*://)[^/\s?#]+@", re.I)
+# 不跨行吞掉下一条命令。引号内允许空格、转义符及分隔符。
+_QUOTED = r'''"(?:\\[^\r\n]|[^"\\\r\n])*(?:"|$)|'[^'\r\n]*(?:'|$)'''
+_VALUE = rf'''(?:{_QUOTED}|\[REDACTED\]|[^\s,;&|"'<>}}]+)'''
+_KEY = (r"(?:password|passwd|pwd|secret(?:[_-]?key)?|api(?:\\?[_-])?key|token|"
+        r"access[_-]?key(?:[_-]?(?:id|secret))?)")
+_FIELD = re.compile(
+    r"""(?P<prefix>(?<![a-z0-9_-])["']?"""
+    r"(?:[a-z0-9_.-]*[_.-]|[a-z0-9]+(?=(?-i:Password|Token|Secret|ApiKey)))?"
+    rf"""{_KEY}["']?[ \t]*[:=][ \t]*"""
+    rf"""(?:Bearer[ \t]+)?)"""
+    rf"(?P<value>{_VALUE})", re.I | re.M
+)
+_CONTINUATION = r"(?:\\\r?\n[ \t]*)*"
+_ARGUMENT = rf"""(?:{_QUOTED}|\[REDACTED\]|[^\s;|&<>]+)"""
+_LONG = re.compile(
+    rf"(?P<prefix>--(?:{_KEY}|user)(?:[ \t]*=[ \t]*|[ \t]+))"
+    rf"(?P<continuation>{_CONTINUATION})(?P<value>{_ARGUMENT})", re.I | re.M
+)
+_AUTH = re.compile(r"(?P<prefix>\b(?:Bearer|Basic)[ \t]+)[\w.+/=-]+", re.I)
+_OPTION = re.compile(r"(?<!\S)-[pu](?=\s|$)")
+_SHORT = re.compile(
+    r"(?<!\S)(?P<flag>-[pu])(?![ \t]+-[up])(?P<gap>[ \t]*(?:=[ \t]*)?)"
+    rf"(?P<continuation>{_CONTINUATION})(?P<value>{_ARGUMENT})",
+    re.M,
+)
+# 白名单仅用于明确的非凭证语义；未知命令保守处理。
+_SAFE = {
+    "-p": {"mkdir", "cp", "ps", "read", "netstat", "ss", "tar", "install"},
+    "-u": {"set", "sort", "date", "id", "uniq", "journalctl"},
+}
+_PORT = {"ssh", "sftp", "redis-cli", "psql", "docker", "podman", "nc"}
+_AUTH_COMMANDS = {
+    "curl", "mysql", "mysqldump", "mysqladmin", "mariadb", "wget", "docker login", "podman login",
+}
+_KNOWN = _PORT | _SAFE["-p"] | _SAFE["-u"] | _AUTH_COMMANDS
+_COMMAND = re.compile(
+    r"(?<![\w.-])(" + "|".join(re.escape(s) for s in sorted(_KNOWN, key=len, reverse=True))
+    + r")(?:\.exe)?(?=\s|$)", re.I
+)
+
+
+@dataclass(frozen=True)
+class Review:
+    line: int
+    flag: str
+    command: str
+    category: str
+
+
+def _classify(context: str, flag: str) -> tuple[str, str]:
+    # 只看最近一条命令，避免把上一条命令的端口规则用于下一条密码。
+    command_line = re.split(r"[;|&()\n]", context.replace("\\\n", " "))[-1]
+    # ssh / docker exec 可嵌套数据库客户端，认证命令优先于外层端口选项。
+    commands = [m[1].lower() for m in _COMMAND.finditer(command_line)]
+    command = next((c for c in commands if c in _AUTH_COMMANDS),
+                   commands[0] if commands else "unknown")
+    if command in _SAFE[flag]:
+        return command, "普通选项"
+    if flag == "-p" and command in _PORT:
+        return command, "端口"
+    if flag == "-u":
+        return command, "用户或认证信息"
+    return command, "密码或待确认"
+
+
+def review_options(text: str) -> list[Review]:
+    """按封版口径统计独立选项，包含无参数的 set -u 等。"""
+    return [
+        Review(text.count("\n", 0, m.start()) + 1, m[0], *_classify(text[:m.start()], m[0]))
+        for m in _OPTION.finditer(text)
+    ]
+
+
+def _short(match: re.Match) -> str:
+    _, category = _classify(match.string[:match.start()], match["flag"])
+    if category in {"普通选项", "端口"}:
+        return match[0]
+    return match["flag"] + match["gap"] + match["continuation"] + MASK
+
+
+def sanitize(text: str, *, on_hit: Callable[[int, str], None] | None = None) -> str:
+    """整篇文档须在切分前处理，以免跨块私钥泄漏。查询同样在向量化前调用。"""
+    def replace(match: re.Match) -> str:
+        if rule is _SHORT:
+            result = _short(match)
+        elif rule is _PRIVATE:
+            # 保留行数便于日志、标题与行号回溯。
+            result = MASK + "\n" * match[0].count("\n")
+        else:
+            continuation = match["continuation"] if rule is _LONG else ""
+            result = match["prefix"] + continuation + MASK + ("@" if rule is _URL else "")
+        if on_hit and result != match[0]:
+            on_hit(match.string.count("\n", 0, match.start()) + 1, kind)
+        return result
+
+    for kind, rule in (("private_key", _PRIVATE), ("url", _URL), ("argument", _LONG),
+                       ("option", _SHORT), ("field", _FIELD), ("auth", _AUTH)):
+        text = rule.sub(replace, text)
+    return text
+
+
+def sanitize_query(query: str) -> str:
+    return sanitize(query)
+
+
+def write_review() -> Path:
+    """只读扫描脚本，生成本地复核表，不覆盖已手工勾选的清单。"""
+    rows = ["# Shell 参数复核", "", "仅记录定位和分类，逐条对照原文件后勾选。", ""]
+    if not settings.corpus_root.is_dir():
+        raise FileNotFoundError("请检查 CORPUS_ROOT 目录")
+    for path in sorted(settings.corpus_root.rglob("*.sh")):
+        relative = path.relative_to(settings.corpus_root)
+        if settings.is_ignored(relative):
+            continue
+        for item in review_options(read_text(path)):
+            rows.append(f"- [ ] {relative.as_posix()} L{item.line} "
+                        f"`{item.command} {item.flag}` {item.category}")
+    LOG_DIR.mkdir(exist_ok=True)
+    report = LOG_DIR / "shell_option_review.md"
+    with report.open("x", encoding="utf-8") as stream:
+        stream.write("\n".join(rows) + "\n")
+    return report
+
+
+if __name__ == "__main__":
+    print(write_review())
