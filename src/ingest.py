@@ -36,6 +36,10 @@ def metadata(rel, values):
         if not rel.lower().endswith(".md") or not {"doc_type", "product"} <= values.keys():
             raise ValueError("FAQ 与工单必须使用含 doc_type、product 的 Markdown 模板")
     fields = settings.resolve_metadata(rel, values)
+    if rel.startswith("inbox://faqs/helpdesk/"):
+        product, _, filename = rel.removeprefix("inbox://faqs/helpdesk/").partition("/")
+        if not filename or fields["product"] != product or fields["doc_type"] != "faq":
+            raise ValueError("服务台 FAQ 目录与 Frontmatter 产品或文档类型不一致")
     for key in ("version", "component"):
         if not isinstance(fields[key], str):
             raise ValueError(f"{key} 必须是字符串")

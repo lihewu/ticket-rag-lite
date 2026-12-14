@@ -24,3 +24,8 @@ logs/
 # OS / Editor
 .DS_Store
 Thumbs.db
+
+# Raw helpdesk exports (local conversion only)
+_feishu_exports/
+*_faqs_*.json
+.faq_review/

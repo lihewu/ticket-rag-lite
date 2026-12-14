@@ -53,6 +53,29 @@ scripts\run_ingest.bat --embed
 - 只跑本地基线使用 `.venv\python.exe -m eval.run_eval --offline`。评测按章节路径计算 Hit@K 和 MRR，库外误命中率统计返回 low 或 high 的占比。未实际跑通的模式标记为不可用。`accepted_hit_at_k` 同时要求前 K 命中和未被拒答，`in_scope_abstentions` 统计库内拒答。当前阈值用 20 道部署手册题和 5 道库外题初步校准，尚需用独立工单验证。
 - `eval.health_check` 默认仅报告失效题。显式添加 `--archive` 才将失效题移到 `eval/archived/`。单元测试使用 `.venv\python.exe -m pytest -q`，无需真实语料或密钥。
 
+### 2.3 独立 FAQ 评测与服务台导出
+
+**场景 A** 用现有 9 份部署资料答真实问题。在工程根目录运行 `.venv\python.exe -m eval.calibrate_faqs`。独立题集 `eval/eval_real_faqs.jsonl` 含 16 道有章节依据的改写题和 10 道故障、新功能及跨产品拒答题。原 25 题仍由 `eval.run_eval` 单独运行。首次评测会为脱敏改写题请求查询向量，后续复用缓存。若已有 FAQ 入库，须在原库快照环境复评。
+
+[2026-12-14 独立评测结果](eval/results/faq-20261214-170920-695672.json) 按原口径匹配相对路径和章节，多个片段可共享标题。下表衡量检索，不代表最终回答正确率。16 道正例是有意选出的可回答样本，不能用 16/26 推算业务覆盖率。
+
+| 检索方式 | 首位命中 | 前五命中 | MRR@5 | 命中且未拒答 | 误拒 | 负例误接 |
+|---|---:|---:|---:|---:|---:|---:|
+| BM25 | 9/16 | 10/16 | 0.5833 | 10/16 | 0/16 | 10/10 |
+| 向量 | 5/16 | 7/16 | 0.3438 | 7/16 | 3/16 | 2/10 |
+| 混合 k=1 | 9/16 | 11/16 | 0.6250 | 9/16 | 3/16 | 2/10 |
+| 混合 k=20 | 5/16 | 10/16 | 0.4375 | 9/16 | 3/16 | 2/10 |
+| 混合 k=60 | 5/16 | 10/16 | 0.4344 | 9/16 | 3/16 | 2/10 |
+
+保留 k=1。置信度取候选最高向量相似度，因此调整 k 只改变排序。t_low 从 0.62 降至 0.60 可把误拒降到 1/16，同时误接升至 4/10。调至 0.65 后误拒增至 5/16，误接降至 1/10。当前 t_high=0.75 没有命中，降到 0.70 后 8 道高置信题只有 5 道首位正确，含 1 道拒答题。暂保留两道阈值，补充独立工单后再评估。BM25 无向量置信度，命中仅为 low。
+
+**场景 B** 用服务台 FAQ 扩库。原始导出只读，默认读取 `CORPUS_ROOT\_feishu_exports`，也可用 `--source` 指向本机其他目录。每个产品只放一份快照。转换不访问外部服务，忽略图片、链接目标、人员和二级分类字段，跳过无有效文本的问答。
+
+1. 运行 `.venv\python.exe -m scripts.import_helpdesk_faqs` 查看生效量、候选文档数、净新增块数及当前模型缺失向量批次估算。估算限本轮 FAQ，未计重试。原题和已识别近义题由评测 ID 及 `eval/faq_holdout_ids.txt` 留出。可加 `--holdout-percent 10` 按稳定摘要额外抽样，留出相同答案。抽样不保证穷尽语义近似题。
+2. 加 `--preview` 在 Git 忽略的 `.faq_review` 生成 `preview.jsonl` 和 `holdout.jsonl`。后者仅供本地筛选及人工口语化改写，不能直接作为评测题。复核人名、客户简称、凭据和技术内容，按需用 `--redactions .faq_review\terms.txt` 补充每行一个敏感词并重新预览。正则有漏检和误删风险。
+3. 复核通过后，保持来源、抽样及补充词参数不变，将 `--preview` 换为 `--write <复核过的SHA256>`。生成 `kb_inbox/faqs/helpdesk/<产品>/*.md`，不覆盖有改动的文件。遇到过期文件须先人工核对。用 `.venv\python.exe -m scripts.validate_inbox` 验证。检索时显式传 `filters.product` 限定 AISIAM、老版本4A 或 AISCSA6.0，未传过滤条件时会跨产品搜索。
+4. 确认出网范围与批次数后再执行带 `--embed` 的入库或双击同步。不要提交导出、复核文件、业务 Markdown 或识别词表。
+
 ## 3. Git 与数据安全规范
 
 - **双远程仓库同步推送**：`origin` 已配置为同时推送 **GitHub**（`git@github.com:lihewu/ticket-rag-lite.git`）与 **Gitee**（`git@gitee.com:lihang828/ticket-rag-lite.git`），执行 `git push origin main` 即可一并更新两个远端；另设有独立别名 `github` / `gitee` 供单独排查使用。

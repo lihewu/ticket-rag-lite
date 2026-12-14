@@ -1,7 +1,7 @@
 ---
 # doc_type 允许值: manual | faq | ticket | script | config
 doc_type: ticket
-# product 允许值: AISIAM | 运维网关 | 通用中间件
+# product 允许值: AISIAM | 运维网关 | 通用中间件 | 老版本4A | AISCSA6.0
 product: AISIAM
 # 适用版本，通用则填 all
 version: V6.0.11

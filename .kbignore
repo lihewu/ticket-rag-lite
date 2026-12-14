@@ -25,3 +25,7 @@ mc
 *.webp
 
 # Note: Pure INSERT .sql data scripts (0 CREATE TABLE) are filtered semantically by sql_parser.py
+
+# Raw helpdesk exports (local conversion only)
+_feishu_exports/
+*_faqs_*.json

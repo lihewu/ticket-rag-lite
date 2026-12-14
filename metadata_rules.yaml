@@ -10,6 +10,8 @@ enums:
     - AISIAM
     - 运维网关
     - 通用中间件
+    - 老版本4A
+    - AISCSA6.0
 
 # Default fallback when Frontmatter is absent (matched in order on POSIX rel_path)
 rules:
@@ -33,6 +35,14 @@ rules:
     doc_type: config
     product: AISIAM
     version: V6.0.11
+  - pattern: "inbox://faqs/helpdesk/老版本4A/**"
+    doc_type: faq
+    product: 老版本4A
+    version: all
+  - pattern: "inbox://faqs/helpdesk/AISCSA6.0/**"
+    doc_type: faq
+    product: AISCSA6.0
+    version: all
   - pattern: "inbox://faqs/**"
     doc_type: faq
     product: AISIAM
