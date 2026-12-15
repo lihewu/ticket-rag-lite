@@ -1,0 +1,157 @@
+[
+  {
+    "id": "FAQ-7582d0189627b580c64c",
+    "product": "AISIAM",
+    "should_abstain": false
+  },
+  {
+    "id": "FAQ-300a51ea7f148f74a637",
+    "product": "AISIAM",
+    "should_abstain": false
+  },
+  {
+    "id": "FAQ-d312c9c6112e769bed80",
+    "product": "AISIAM",
+    "should_abstain": false
+  },
+  {
+    "id": "FAQ-6cfd5bb73bc8cf775e58",
+    "product": "AISIAM",
+    "should_abstain": false
+  },
+  {
+    "id": "FAQ-0445e13817cec4600626",
+    "product": "AISIAM",
+    "should_abstain": false
+  },
+  {
+    "id": "FAQ-0181d709f1a2d96d9e23",
+    "product": "AISIAM",
+    "should_abstain": false,
+    "faq": {
+      "key": "FAQ-136cd91e9ab9a910a214",
+      "sha256": "93192953ada94fde24c9841f1d33c9454c0e1cad07a1b4adb0ad0a895475e94e"
+    },
+    "answer_points": [
+      "集群示例中客户端连 MinIO API 的 9010 端口"
+    ]
+  },
+  {
+    "id": "FAQ-5585e7a83f4e28dca91b",
+    "product": "AISIAM",
+    "should_abstain": false
+  },
+  {
+    "id": "FAQ-1d1451c8581f616f51b3",
+    "product": "AISIAM",
+    "should_abstain": false
+  },
+  {
+    "id": "FAQ-3790358f0a9bbcbb82d5",
+    "product": "AISIAM",
+    "should_abstain": false
+  },
+  {
+    "id": "FAQ-7f1d903269a2210fa0e0",
+    "product": "AISIAM",
+    "should_abstain": false
+  },
+  {
+    "id": "FAQ-03c64f63b65b9d90f105",
+    "product": "AISIAM",
+    "should_abstain": false
+  },
+  {
+    "id": "FAQ-de2fb6dbbbe908c97a17",
+    "product": "AISIAM",
+    "should_abstain": false
+  },
+  {
+    "id": "FAQ-f6128e8d3c5c076129ea",
+    "product": "AISIAM",
+    "should_abstain": false
+  },
+  {
+    "id": "FAQ-5ecb44dec0c4e1bfea69",
+    "product": "AISIAM",
+    "should_abstain": false
+  },
+  {
+    "id": "FAQ-17413560c1d741ae8b44",
+    "product": "AISIAM",
+    "should_abstain": false
+  },
+  {
+    "id": "FAQ-4b289923ad4b911d2e29",
+    "product": "AISIAM",
+    "should_abstain": false
+  },
+  {
+    "id": "FAQ-5cd52a835ca4c20903f5",
+    "product": "AISIAM",
+    "should_abstain": true,
+    "review": "未找到发布失败时需修改约束的表及字段。"
+  },
+  {
+    "id": "FAQ-79797bdc28ace9f3a043",
+    "product": "AISIAM",
+    "should_abstain": true,
+    "review": "菜单异常的现有条目未覆盖集群 SCAN 认证的代码修复。"
+  },
+  {
+    "id": "FAQ-97dd55c1084844eac519",
+    "product": "AISIAM",
+    "should_abstain": true,
+    "review": "现有调度配置排查不能证明任务已结束但界面不更新时应升级哪个服务。"
+  },
+  {
+    "id": "FAQ-af5749dcc5cf05268a59",
+    "product": "AISIAM",
+    "should_abstain": true,
+    "review": "可查到接入参数，缺少未接入时应停用哪些接口的说明。"
+  },
+  {
+    "id": "FAQ-492e27b7f62e5d4860c1",
+    "product": "AISIAM",
+    "should_abstain": true,
+    "review": "迁移存储方案无法回答等待补丁期间的临时处理。"
+  },
+  {
+    "id": "FAQ-c3b7b326fae84e10fc5f",
+    "product": "AISIAM",
+    "should_abstain": true,
+    "review": "已有条目描述到期直接阻断，未解释超时仍不断开的任务原因。"
+  },
+  {
+    "id": "FAQ-b75361dbbadb89515dd9",
+    "product": "老版本4A",
+    "should_abstain": false,
+    "review": "另一个老版本 4A 条目明确说明票据前缀、开关和验证地址。",
+    "faq": {
+      "key": "FAQ-5013863a9611961d7c21",
+      "sha256": "82d42d32439152732c310a21fcba893671b01d1082754e0feac8af5893b9802b"
+    },
+    "answer_points": [
+      "启用票据转发，按 IAM_6_TOKEN_PRE 匹配前缀",
+      "将匹配的票据送至 API_AISIAM_TICKET_CHECK_URL 指定的验证地址"
+    ]
+  },
+  {
+    "id": "FAQ-0a8d3fb8e8f4aa24331b",
+    "product": "老版本4A",
+    "should_abstain": true,
+    "review": "未找到老版本 Radius 登录对主账号最后登录时间的更新规则。"
+  },
+  {
+    "id": "FAQ-5e581c118635613ae39e",
+    "product": "老版本4A",
+    "should_abstain": true,
+    "review": "现有字典说明对应其他功能，未覆盖应用归属部门的字典项。"
+  },
+  {
+    "id": "FAQ-cfd7e8c1870c01530d77",
+    "product": "AISCSA6.0",
+    "should_abstain": true,
+    "review": "该产品的唯一原始条目已留出，联系人信息也不应根据其他产品推断。"
+  }
+]

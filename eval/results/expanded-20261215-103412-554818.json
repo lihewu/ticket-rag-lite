@@ -1,0 +1,433 @@
+{
+  "retrieval": {
+    "rrf": {
+      "k": 1,
+      "w_bm25": 1.0,
+      "w_vec": 0.75
+    },
+    "recall": {
+      "min_top_n": 20,
+      "top_k_multiplier": 3
+    },
+    "thresholds": {
+      "t_high": 0.75,
+      "t_low": 0.62
+    },
+    "chunking": {
+      "target_min": 400,
+      "target_max": 800,
+      "hard_max": 1200,
+      "overlap": 80
+    }
+  },
+  "top_k": 5,
+  "scopes": [
+    "all",
+    "product"
+  ],
+  "fingerprint": {
+    "parameters": "0c4bc62f031b9165a9ccac9e50373b9003a3450eba987177d1ff20de98cce8be",
+    "embedding_model": "BAAI/bge-m3",
+    "corpus": "5548a5840cf1fcd179bbc138d781315b904edce79536d7df29274d28e0e3dc84",
+    "questions": "288a01a87a08a95d7e2b1eaf07086eb9452061b6d1aecdc200a020983ff6156f",
+    "labels": "edc63206b802df862849689d729f470a9198ec707650e9163ae11527d65654a0"
+  },
+  "all": {
+    "bm25": {
+      "available": true,
+      "hit_at_k": 0.5882352941176471,
+      "mrr": 0.37450980392156863,
+      "in_scope": 17,
+      "false_match_rate": 1.0,
+      "out_of_scope": 9,
+      "in_scope_abstentions": 0,
+      "high": 0,
+      "high_correct_at_1": 0,
+      "accepted_hit_at_k": 0.5882352941176471,
+      "top1": 4
+    },
+    "vector": {
+      "available": true,
+      "hit_at_k": 0.47058823529411764,
+      "mrr": 0.35294117647058826,
+      "in_scope": 17,
+      "false_match_rate": 0.7777777777777778,
+      "out_of_scope": 9,
+      "in_scope_abstentions": 1,
+      "high": 0,
+      "high_correct_at_1": 0,
+      "accepted_hit_at_k": 0.47058823529411764,
+      "top1": 5
+    },
+    "hybrid": {
+      "available": true,
+      "hit_at_k": 0.5882352941176471,
+      "mrr": 0.4284313725490196,
+      "in_scope": 17,
+      "false_match_rate": 0.7777777777777778,
+      "out_of_scope": 9,
+      "in_scope_abstentions": 1,
+      "high": 0,
+      "high_correct_at_1": 0,
+      "accepted_hit_at_k": 0.5882352941176471,
+      "details": [
+        {
+          "id": "FAQ-7582d0189627b580c64c",
+          "rank": null,
+          "confidence": 0.7279916405677795,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-300a51ea7f148f74a637",
+          "rank": 3,
+          "confidence": 0.6269927024841309,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-d312c9c6112e769bed80",
+          "rank": 4,
+          "confidence": 0.7247351408004761,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-6cfd5bb73bc8cf775e58",
+          "rank": null,
+          "confidence": 0.6521531343460083,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-0445e13817cec4600626",
+          "rank": null,
+          "confidence": 0.6656126976013184,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-0181d709f1a2d96d9e23",
+          "rank": 1,
+          "confidence": 0.685471773147583,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-5585e7a83f4e28dca91b",
+          "rank": null,
+          "confidence": 0.6562272310256958,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-1d1451c8581f616f51b3",
+          "rank": 1,
+          "confidence": 0.7120680809020996,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-3790358f0a9bbcbb82d5",
+          "rank": 1,
+          "confidence": 0.74378502368927,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-7f1d903269a2210fa0e0",
+          "rank": null,
+          "confidence": 0.6863569021224976,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-03c64f63b65b9d90f105",
+          "rank": null,
+          "confidence": 0.671760618686676,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-de2fb6dbbbe908c97a17",
+          "rank": null,
+          "confidence": 0.587360680103302,
+          "status": "no_match"
+        },
+        {
+          "id": "FAQ-f6128e8d3c5c076129ea",
+          "rank": 1,
+          "confidence": 0.7185859680175781,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-5ecb44dec0c4e1bfea69",
+          "rank": 5,
+          "confidence": 0.7016359567642212,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-17413560c1d741ae8b44",
+          "rank": 2,
+          "confidence": 0.7079493999481201,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-4b289923ad4b911d2e29",
+          "rank": 1,
+          "confidence": 0.686659574508667,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-5cd52a835ca4c20903f5",
+          "rank": null,
+          "confidence": 0.7201117277145386,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-79797bdc28ace9f3a043",
+          "rank": null,
+          "confidence": 0.6268610954284668,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-97dd55c1084844eac519",
+          "rank": null,
+          "confidence": 0.6489461660385132,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-af5749dcc5cf05268a59",
+          "rank": null,
+          "confidence": 0.6266646385192871,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-492e27b7f62e5d4860c1",
+          "rank": null,
+          "confidence": 0.5961037874221802,
+          "status": "no_match"
+        },
+        {
+          "id": "FAQ-c3b7b326fae84e10fc5f",
+          "rank": null,
+          "confidence": 0.6845719814300537,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-b75361dbbadb89515dd9",
+          "rank": 1,
+          "confidence": 0.733477771282196,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-0a8d3fb8e8f4aa24331b",
+          "rank": null,
+          "confidence": 0.7074617147445679,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-5e581c118635613ae39e",
+          "rank": null,
+          "confidence": 0.664064347743988,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-cfd7e8c1870c01530d77",
+          "rank": null,
+          "confidence": 0.6116764545440674,
+          "status": "no_match"
+        }
+      ],
+      "top1": 6
+    }
+  },
+  "product": {
+    "bm25": {
+      "available": true,
+      "hit_at_k": 0.5882352941176471,
+      "mrr": 0.37450980392156863,
+      "in_scope": 17,
+      "false_match_rate": 0.8888888888888888,
+      "out_of_scope": 9,
+      "in_scope_abstentions": 0,
+      "high": 0,
+      "high_correct_at_1": 0,
+      "accepted_hit_at_k": 0.5882352941176471,
+      "top1": 4
+    },
+    "vector": {
+      "available": true,
+      "hit_at_k": 0.47058823529411764,
+      "mrr": 0.35294117647058826,
+      "in_scope": 17,
+      "false_match_rate": 0.7777777777777778,
+      "out_of_scope": 9,
+      "in_scope_abstentions": 1,
+      "high": 0,
+      "high_correct_at_1": 0,
+      "accepted_hit_at_k": 0.47058823529411764,
+      "top1": 5
+    },
+    "hybrid": {
+      "available": true,
+      "hit_at_k": 0.5882352941176471,
+      "mrr": 0.4313725490196078,
+      "in_scope": 17,
+      "false_match_rate": 0.7777777777777778,
+      "out_of_scope": 9,
+      "in_scope_abstentions": 1,
+      "high": 0,
+      "high_correct_at_1": 0,
+      "accepted_hit_at_k": 0.5882352941176471,
+      "details": [
+        {
+          "id": "FAQ-7582d0189627b580c64c",
+          "rank": null,
+          "confidence": 0.7279916405677795,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-300a51ea7f148f74a637",
+          "rank": 3,
+          "confidence": 0.6269927024841309,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-d312c9c6112e769bed80",
+          "rank": 4,
+          "confidence": 0.7247351408004761,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-6cfd5bb73bc8cf775e58",
+          "rank": null,
+          "confidence": 0.6521531343460083,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-0445e13817cec4600626",
+          "rank": null,
+          "confidence": 0.6656126976013184,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-0181d709f1a2d96d9e23",
+          "rank": 1,
+          "confidence": 0.685471773147583,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-5585e7a83f4e28dca91b",
+          "rank": null,
+          "confidence": 0.6562272310256958,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-1d1451c8581f616f51b3",
+          "rank": 1,
+          "confidence": 0.7120680809020996,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-3790358f0a9bbcbb82d5",
+          "rank": 1,
+          "confidence": 0.74378502368927,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-7f1d903269a2210fa0e0",
+          "rank": null,
+          "confidence": 0.6863569021224976,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-03c64f63b65b9d90f105",
+          "rank": null,
+          "confidence": 0.671760618686676,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-de2fb6dbbbe908c97a17",
+          "rank": null,
+          "confidence": 0.587360680103302,
+          "status": "no_match"
+        },
+        {
+          "id": "FAQ-f6128e8d3c5c076129ea",
+          "rank": 1,
+          "confidence": 0.7185859680175781,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-5ecb44dec0c4e1bfea69",
+          "rank": 4,
+          "confidence": 0.7016359567642212,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-17413560c1d741ae8b44",
+          "rank": 2,
+          "confidence": 0.7079493999481201,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-4b289923ad4b911d2e29",
+          "rank": 1,
+          "confidence": 0.686659574508667,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-5cd52a835ca4c20903f5",
+          "rank": null,
+          "confidence": 0.7201117277145386,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-79797bdc28ace9f3a043",
+          "rank": null,
+          "confidence": 0.6268610954284668,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-97dd55c1084844eac519",
+          "rank": null,
+          "confidence": 0.6489461660385132,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-af5749dcc5cf05268a59",
+          "rank": null,
+          "confidence": 0.6266646385192871,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-492e27b7f62e5d4860c1",
+          "rank": null,
+          "confidence": 0.5961037874221802,
+          "status": "no_match"
+        },
+        {
+          "id": "FAQ-c3b7b326fae84e10fc5f",
+          "rank": null,
+          "confidence": 0.6845719814300537,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-b75361dbbadb89515dd9",
+          "rank": 1,
+          "confidence": 0.733477771282196,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-0a8d3fb8e8f4aa24331b",
+          "rank": null,
+          "confidence": 0.7074617147445679,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-5e581c118635613ae39e",
+          "rank": null,
+          "confidence": 0.6219427585601807,
+          "status": "low"
+        },
+        {
+          "id": "FAQ-cfd7e8c1870c01530d77",
+          "rank": null,
+          "confidence": null,
+          "status": "no_match"
+        }
+      ],
+      "top1": 6
+    }
+  }
+}

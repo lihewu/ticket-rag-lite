@@ -86,7 +86,28 @@ scripts\run_ingest.bat --embed
 | 扩库后全库 | 9/16 | 9/16 | 1/16 | 8/10 |
 | 扩库后限定部署资料 | 12/16 | 10/16 | 3/16 | 2/10 |
 
-三组均无 high。新增 FAQ 可能提供原标签未收录的答案，8 道 low 仍需逐题复核。部署问题可传 `filters={"doc_type":["manual","script","config"]}`，FAQ 问题按已知产品过滤。过滤候选后 BM25 仍使用全表词频。扩库评测应另建包含 FAQ 来源的标签，保留原题集用于回归。
+三组均无 high。新增 FAQ 可能提供原标签未收录的答案，8 道 low 仍需逐题复核。部署问题可传 `filters={"doc_type":["manual","script","config"]}`，FAQ 问题按已知产品过滤。过滤候选后 BM25 仍使用全表词频。扩库后复核使用下节标签，原题集保留用于回归。
+
+### 2.5 扩库标签与 Bot 引用限制（2026-12-15）
+
+从工程根目录运行 `.venv\python.exe -m eval.evaluate_expanded`。程序在本地按稳定题号合并 [复核标签](eval/expanded_labels.json) 与原 26 题，按 FAQ 文件摘要和当前章节验证来源，检查留出题是否误入库。原始评测题不修改。含 FAQ 标题的完整题集仅写入 Git 忽略的 `.faq_review/eval_expanded.jsonl`。缺失查询向量或来源失效时直接报错，不请求外部服务。复用旧标签评估新快照前应再次核查拒答题。
+
+本次逐题复核原 10 道负例，老版本 4A 票据转发有独立 FAQ 依据，改为可回答。MinIO API 端口题补充 FAQ 来源。[三路复评报告](eval/results/expanded-20261215-103412-554818.json) 使用相同的 17 道可回答题和 9 道拒答题比较全库与按工单产品过滤的结果。两组混合检索 Hit@5 均为 10/17，误拒 1/17，负例中 7/9 返回 low，均无 high。MRR@5 从 0.4284 变为 0.4314。未更改 RRF 和阈值。
+
+Bot 调用侧可按下例使用现有接口。产品来自工单字段，不需要从问题推断。AISIAM 同时包含运维网关与通用中间件资料。未知产品先追问，明确为部署问题时可传 `deployment=True`。不传 filters 的 HTTP / MCP 旧客户端继续查全库。
+
+```python
+from src.bot_policy import reply_context, ticket_filters
+from src.retriever import search_kb
+
+filters = ticket_filters("老版本4A")
+response = search_kb(question, filters=filters)
+context = reply_context(response)
+```
+
+HTTP 客户端可将同一 filters 传给 `POST /v1/search`，返回的 JSON 交给 `reply_context`。只将 context 交给生成端，勿透传原响应。no_match 要求追问，low 或降级要求复核，两者都不附带正文。仅 high 且首位自身相似度达到高阈值时允许引用首位。
+
+通过本机 ASGI 接口对 26 题分别测试全库和指定产品。全库有 7 道题的前五候选含其他产品，共 16 条，指定产品后为 0。两组均为 23 次复核、3 次追问。产品过滤能隔离来源，仍需识别同产品的相似故障。真实飞书工单联调待完成。
 
 ## 3. Git 与数据安全规范
 

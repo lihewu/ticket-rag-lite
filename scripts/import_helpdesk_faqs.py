@@ -18,7 +18,7 @@ from src import db
 from src.config import DB_PATH, EVAL_DIR, INBOX_DIR, PROJECT_ROOT, settings
 from src.ingest import metadata
 from src.parsers.md_parser import parse_markdown
-from src.sanitizer import MASK, embedding_text, sanitize
+from src.sanitizer import MASK, embedding_text, sanitize, scrub_helpdesk
 
 PRODUCTS = {"aisiam6": ("AISIAM6.0", "AISIAM"), "老版本4A": ("老版本4A", "老版本4A"),
             "AISCSA6.0": ("AISCSA6.0", "AISCSA6.0")}
@@ -47,7 +47,7 @@ IDENTIFIERS = re.compile(
 
 def normalize(text):
     text = unicodedata.normalize("NFKC", html.unescape(text))
-    return re.sub(r"[\u200b-\u200f\ufeff\x00]", "", text)
+    return scrub_helpdesk(text)
 
 
 def redact(text, names=()):
@@ -66,7 +66,7 @@ def redact(text, names=()):
     # 不能让富文本构造 Markdown 图片、标题、代码围栏或 Frontmatter。
     text = re.sub(r"!\[.*?\]\(.*?\)", MASK, text)
     text = re.sub(r"(?m)^\s*(?:#+|\x60{3,}|~{3,}|---+)", "", text)
-    return sanitize(text).strip()
+    return scrub_helpdesk(sanitize(text)).strip()
 
 
 def plain_answer(item):

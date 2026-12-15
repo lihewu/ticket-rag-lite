@@ -8,7 +8,7 @@ import numpy as np
 from src import db
 from src.config import DB_PATH, settings
 from src.embedder import Embedder, EmbeddingUnavailable, unpack
-from src.sanitizer import sanitize_query
+from src.sanitizer import sanitize_query, scrub_helpdesk
 from src.segmenter import safe_match_expr, tokenize
 
 _FIELDS = ("doc_type", "product", "version", "component")
@@ -49,6 +49,10 @@ def _where(filters):
 
 def _result(row):
     item = {key: row[key] for key in (*_FIELDS, "content", "title_path", "location", "rel_path")}
+    # 兼容修补前的本地索引及旧快照，覆盖检索结果和相邻章节两个出口。
+    if item["rel_path"].startswith("inbox://faqs/helpdesk/"):
+        for key in ("title_path", "content"):
+            item[key] = scrub_helpdesk(item[key])
     item.update(chunk_id=row["id"], source=PurePosixPath(row["rel_path"]).name,
                 images=json.loads(row["images_json"]))
     return item

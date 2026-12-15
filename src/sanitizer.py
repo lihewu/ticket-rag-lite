@@ -3,6 +3,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 import re
+import unicodedata
 
 from src.cleaner import read_text
 from src.config import LOG_DIR, settings
@@ -142,6 +143,17 @@ def sanitize(text: str, *, on_hit: Callable[[int, str], None] | None = None) -> 
                        ("cn_credential", _CN_CREDENTIAL), ("compound", _COMPOUND)):
         text = rule.sub(replace, text)
     return text
+
+
+_ATTRIBUTION = re.compile(
+    re.escape(MASK) + r"[ \t]*[\u4e00-\u9fff]{2,3}(?=回归测试|负责跟进|协助排查|老师反馈|同事反馈)"
+)
+
+
+def scrub_helpdesk(text: str) -> str:
+    """清除富文本格式控制符，以及脱敏标记之后残留的人员署名。"""
+    clean = "".join(ch for ch in text if ch != "\x00" and unicodedata.category(ch) != "Cf")
+    return _ATTRIBUTION.sub(MASK, clean)
 
 
 def sanitize_query(query: str) -> str:
