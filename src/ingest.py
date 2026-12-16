@@ -56,11 +56,17 @@ def validate_inbox(root=INBOX_DIR):
     return count
 
 
-def ingest(conn, corpus=None, inbox=INBOX_DIR, *, rebuild=False, logs=LOG_DIR):
-    sources = dict(scan(corpus or settings.corpus_root, "corpus"))
-    sources.update(scan(inbox, "inbox"))
+def ingest(conn, corpus=None, inbox=INBOX_DIR, *, rebuild=False, logs=LOG_DIR, only=None):
+    if only is None:
+        sources = dict(scan(corpus or settings.corpus_root, "corpus"))
+        sources.update(scan(inbox, "inbox"))
+    else:
+        # 放行草稿时仅处理本次批准的文件，不同步其他目录或删除旧资料。
+        sources = {rel: path for rel, path in scan(inbox, "inbox") if rel in only}
+        if sources.keys() != set(only):
+            raise ValueError("未找到已批准文件")
     existing = {r["rel_path"]: r for r in conn.execute("SELECT * FROM files")}
-    removed = set(existing) - sources.keys()
+    removed = set(existing) - sources.keys() if only is None else set()
     relocated = []
     pending = []
     audit = []
@@ -84,7 +90,8 @@ def ingest(conn, corpus=None, inbox=INBOX_DIR, *, rebuild=False, logs=LOG_DIR):
 
     # 整轮解析和校验成功后才替换历史记录，任一写入失败整批回滚。
     with db.transaction(conn):
-        conn.execute("INSERT OR IGNORE INTO meta VALUES ('schema_version','2.1')")
+        if pending or removed:
+            db.bump(conn, "index_version")
         conn.executemany("UPDATE files SET abs_path=? WHERE id=?", relocated)
         for rel in removed:
             db.delete_file(conn, existing[rel]["id"])
@@ -103,7 +110,8 @@ def ingest(conn, corpus=None, inbox=INBOX_DIR, *, rebuild=False, logs=LOG_DIR):
             db.delete_chunks(conn, file_id)
             for index, chunk in enumerate(chunks):
                 db.insert_chunk(conn, file_id, index, chunk.content, title_path=chunk.title_path,
-                                location=chunk.location, images=chunk.images)
+                                location=chunk.location, images=chunk.images, defer_binding=True)
+            db.bind_knowledge(conn, file_id, fields.get("knowledge_id"))
     if audit:
         logs.mkdir(exist_ok=True, parents=True)
         with (logs / "redactions.jsonl").open("a", encoding="utf-8") as stream:

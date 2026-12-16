@@ -5,7 +5,7 @@ from threading import local
 
 import numpy as np
 
-from src import db
+from src import db, feedback
 from src.config import DB_PATH, settings
 from src.embedder import Embedder, EmbeddingUnavailable, unpack
 from src.sanitizer import sanitize_query, scrub_helpdesk
@@ -49,6 +49,8 @@ def _where(filters):
 
 def _result(row):
     item = {key: row[key] for key in (*_FIELDS, "content", "title_path", "location", "rel_path")}
+    for key in ("knowledge_key", "content_revision"):
+        item[key] = row[key] if key in row.keys() else ""
     # 兼容修补前的本地索引及旧快照，覆盖检索结果和相邻章节两个出口。
     if item["rel_path"].startswith("inbox://faqs/helpdesk/"):
         for key in ("title_path", "content"):
@@ -59,17 +61,27 @@ def _result(row):
 
 
 class Retriever:
-    def __init__(self, conn, embedder=None):
+    def __init__(self, conn, embedder=None, *, rerank=None, at=None):
         self.conn = conn
         self.embedder = embedder or Embedder()
-        self._stamp = None
+        self.rerank = rerank
+        self.at = at
+        self._stamp = self._data_version = None
+        self._feedback_stamp = None
+        self._feedback_cache = {}
         self._vectors = {}
 
     def _load(self):
-        stamp = self.conn.execute("PRAGMA data_version").fetchone()[0]
-        if self._stamp == stamp:
+        # data_version also changes on feedback and query cache writes. Only index changes
+        # require decoding vectors. Read meta even on this connection's own writes.
+        version = (self.conn.execute("PRAGMA data_version").fetchone()[0], self.conn.total_changes)
+        if self._stamp is not None and version == self._data_version:
             return
         meta = dict(self.conn.execute("SELECT key,value FROM meta"))
+        stamp = (meta.get("index_version"), meta.get("embedding_model"), meta.get("embedding_dim"))
+        if self._stamp == stamp:
+            self._data_version = version
+            return
         if not meta.get("embedding_model"):
             raise EmbeddingUnavailable("尚未构建向量")
         if meta["embedding_model"] != self.embedder.model:
@@ -83,9 +95,44 @@ class Retriever:
             raise EmbeddingUnavailable("向量索引不完整")
         self._matrix = np.stack([unpack(r) for r in rows])
         self._vectors = {r["id"]: i for i, r in enumerate(rows)}
-        self._stamp = stamp
+        self._stamp, self._data_version = stamp, version
 
-    def search(self, query, top_k=5, mode="hybrid", filters=None):
+    def _apply_feedback(self, ranked, filters, scenario):
+        config = self.rerank if self.rerank is not None else settings.retrieval["feedback_rerank"]
+        stamp = (self.conn.execute("SELECT value FROM meta WHERE key='feedback_version'").fetchone()[0],
+                 feedback.pack(config))
+        if stamp != self._feedback_stamp:
+            self._feedback_cache.clear()
+            self._feedback_stamp = stamp
+        if not ranked:
+            return
+        ids = [r["chunk_id"] for r in ranked]
+        keys = {r[0]: tuple(r)[1:] for r in self.conn.execute(
+            """SELECT id,knowledge_key,content_revision,product FROM chunks
+               WHERE id IN (SELECT value FROM json_each(?))""", (json.dumps(ids),))}
+
+        def single(field):
+            value = (scenario or {}).get(field, (filters or {}).get(field))
+            if isinstance(value, list):
+                return value[0] if len(value) == 1 else None
+            return value
+
+        # Document metadata (especially 'all') is not evidence of a ticket's version.
+        version = single("version") or "unknown"
+        component = "".join((single("component") or "").lower().split())
+        for item in ranked:
+            ref = keys.get(item["chunk_id"])
+            if ref is None:
+                continue
+            scope = (*ref, version, component)
+            if config["enabled"] or scope not in self._feedback_cache:
+                self._feedback_cache[scope] = feedback.measures(self.conn, scope, config, self.at)
+            info = self._feedback_cache[scope]
+            item.update(base_rrf_score=item["score"], feedback_factor=info["feedback_factor"],
+                        override_status=info["override_status"])
+            item["score"] *= info["feedback_factor"]
+
+    def search(self, query, top_k=5, mode="hybrid", filters=None, *, scenario=None):
         if mode not in ("bm25", "hybrid", "vector") or not isinstance(top_k, int) or top_k <= 0:
             raise ValueError("mode 或 top_k 无效")
         safe = sanitize_query(query).strip()
@@ -126,6 +173,7 @@ class Retriever:
             vr, sim = vector.get(cid, (None, None))
             ranked.append(dict(chunk_id=cid, bm25_rank=br, vector_rank=vr, vector_sim=sim,
                                bm25_score=raw, score=rrf(br, vr)))
+        self._apply_feedback(ranked, filters, scenario)
         ranked.sort(key=lambda r: (-r["score"], r["chunk_id"]))
         results = []
         for result in ranked[:top_k]:
@@ -163,9 +211,16 @@ def get_retriever():
     if not hasattr(_threads, "engine"):
         if not DB_PATH.exists():
             raise FileNotFoundError("请先运行 python -m src.ingest")
-        _threads.engine = Retriever(db.connect())
+        conn = db.connect()
+        try:
+            db.init_db(conn)
+            _threads.engine = Retriever(conn)
+        except BaseException:
+            conn.close()
+            raise
     return _threads.engine
 
 
-def search_kb(query: str, top_k: int = 5, mode: str = "hybrid", filters: dict | None = None) -> dict:
-    return get_retriever().search(query, top_k, mode, filters)
+def search_kb(query: str, top_k: int = 5, mode: str = "hybrid", filters: dict | None = None, *,
+              scenario: dict | None = None) -> dict:
+    return get_retriever().search(query, top_k, mode, filters, scenario=scenario)

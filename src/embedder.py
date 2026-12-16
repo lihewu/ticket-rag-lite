@@ -79,13 +79,18 @@ class Embedder:
                          (key, self.model, len(vec), vec.tobytes()))
         return vec
 
-    def populate(self, conn):
-        """只补缺失哈希，完成全部批次后切换模型标记。"""
-        rows = conn.execute(
+    def pending(self, conn):
+        return conn.execute(
             """SELECT DISTINCT c.content_hash, c.content FROM chunks c
                JOIN files f ON f.id=c.file_id AND f.status='active'
                LEFT JOIN chunk_embeddings e ON c.content_hash=e.content_hash AND e.embedding_model=?
                WHERE e.content_hash IS NULL ORDER BY c.content_hash""", (self.model,)).fetchall()
+
+    def populate(self, conn, *, expected_hashes=None):
+        """只补缺失哈希，完成全部批次后切换模型标记。"""
+        rows = self.pending(conn)
+        if expected_hashes is not None and [r["content_hash"] for r in rows] != expected_hashes:
+            raise ValueError("待处理内容已变化")
         size = self.config.embedding_batch_size
         dims = {r[0] for r in conn.execute(
             "SELECT DISTINCT dim FROM chunk_embeddings WHERE embedding_model=?", (self.model,))}

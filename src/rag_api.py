@@ -15,10 +15,11 @@ from pydantic import BaseModel, ConfigDict, Field
 import uvicorn
 
 from src.config import DB_PATH, settings
+from src.feedback_api import install_feedback
 from src.embedder import EmbeddingUnavailable
 from src.retriever import get_retriever
 
-app = FastAPI(title="Yaxinwork_KB")
+app = FastAPI(title="Yaxinwork_KB", docs_url=None, redoc_url=None)
 
 
 class Filters(BaseModel):
@@ -35,6 +36,7 @@ class SearchRequest(BaseModel):
     top_k: int = Field(default=5, gt=0)
     mode: Literal["hybrid", "vector", "bm25"] = "hybrid"
     filters: Filters | None = None
+    scenario: dict[str, str] | None = None
 
 
 @app.exception_handler(RequestValidationError)
@@ -54,7 +56,7 @@ def engine():
 def search(req: SearchRequest):
     filters = req.filters.model_dump() if req.filters else None
     try:
-        return engine().search(req.query, req.top_k, req.mode, filters)
+        return engine().search(req.query, req.top_k, req.mode, filters, scenario=req.scenario)
     except ValueError:
         raise HTTPException(503, "请检查索引和向量模型配置") from None
 
@@ -81,6 +83,9 @@ def health(probe: bool = False):
     return {"status": "ok", "db_path": str(DB_PATH), "documents": len(rows),
             "chunks": sum(r["chunks"] for r in rows), "embedding_model": settings.embedding_model,
             "indexed_model": meta.get("embedding_model"), "embedding_api": state}
+
+
+install_feedback(app, engine)
 
 
 if __name__ == "__main__":

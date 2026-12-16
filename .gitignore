@@ -35,3 +35,6 @@ _feishu_exports/
 kb_drafts/
 ticket_bot.local.yaml
 *.tickets.jsonl
+
+eval/feedback_holdout*.jsonl
+eval/results/feedback-*.json

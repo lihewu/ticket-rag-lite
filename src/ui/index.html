@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="kb-csrf" content="__CSRF__">
+<title>工单知识台 · Yaxinwork</title>
+<style nonce="__NONCE__">
+:root{color-scheme:light;--ink:#192f31;--muted:#587174;--line:#dce6e5;--teal:#08695e;--pale:#e3f3ee}
+*{box-sizing:border-box}body{margin:0;background:#f4f7f6;color:var(--ink);font:15px/1.65 system-ui,"Microsoft Yahei",sans-serif}
+main,header>div{max-width:1080px;margin:auto;padding:0 24px}header{background:#113d3b;color:white}
+header>div,.row,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header>div{min-height:70px}
+.brand{font-size:18px;letter-spacing:.5px;font-weight:650}.brand span{font-weight:400;color:#a9d8cf;margin-left:12px}
+svg{width:31px;height:31px}header small{color:#b2e5d6;margin-left:auto}
+h1{font-size:25px;letter-spacing:.4px;margin:29px 0 16px}h2{font-size:18px;margin:0}h3{font-size:16px;margin:0}
+p{margin:6px 0 15px;color:var(--muted)}small,.muted{color:var(--muted);font-size:13px}
+button,input,textarea,select{font:inherit;border:1px solid #c6d6d4;border-radius:7px;padding:8px 12px;background:white;color:inherit;max-width:100%}
+button{cursor:pointer;font-weight:550;color:var(--teal);line-height:1.45}
+button:hover{background:var(--pale)}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #d89526;outline-offset:2px}
+.primary{background:var(--teal);color:white;border-color:transparent}.primary:hover{background:#10534d}
+.danger{color:#a23822}.right{margin-left:auto}
+nav{gap:10px;margin:18px 0 24px;border-bottom:1px solid var(--line)}
+nav button{border:0;background:none;color:var(--muted);border-radius:0;padding:12px 15px;border-bottom:3px solid transparent}
+nav button[aria-pressed=true]{color:var(--teal);border-color:var(--teal)}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(4,1fr)}
+.metric,section,article{background:white;border:1px solid var(--line);border-radius:13px;padding:20px;overflow-wrap:anywhere}
+.metric{padding:15px 20px;text-align:left;color:var(--muted);font-size:14px;font-weight:400}
+.metric strong{display:block;font-size:28px;font-variant-numeric:tabular-nums;line-height:1.45;color:var(--ink)}
+.metric:last-child{background:var(--pale);border-color:#cce7df}
+section{padding:25px;margin-bottom:16px}article{margin:14px 0;background:#fbfdfc}
+.empty{text-align:center;padding:40px 10px;color:var(--muted);border-top:1px dashed var(--line);margin-top:20px}
+.empty b{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
+form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:18px}
+label{display:grid;gap:5px;font-weight:550}input,textarea,select{font-weight:400;min-width:0}
+textarea{resize:vertical;width:100%}.wide{grid-column:1/-1}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#edf4f2;padding:14px;border-radius:8px;max-height:350px;overflow:auto;font:14px/1.7 ui-monospace,monospace}
+input[type=checkbox]{accent-color:var(--teal);width:18px;height:18px}progress{width:100%;height:15px;accent-color:var(--teal)}
+summary{cursor:pointer}details{margin-top:14px}
+#status{margin:14px 0;color:#9e331f;font-weight:550}#status:empty{display:none}
+footer{color:var(--muted);font-size:13px;text-align:center;padding:10px 0 32px}
+@media(max-width:700px){main,header>div{padding:0 14px}.grid{grid-template-columns:1fr 1fr;gap:8px}
+form{grid-template-columns:1fr}section,article{padding:15px}nav{gap:3px}nav button{padding:10px 6px;font-size:14px}.brand span{display:none}}
+</style>
+</head>
+<body>
+<header><div>
+<svg viewBox="0 0 32 32" fill="none" stroke="#9ae7cc" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><path d="m2 10 14-7 14 7-14 7zM2 16l14 7 14-7M2 22l14 7 14-7"/></svg>
+<div class="brand">工单知识台<span>Yaxinwork KB</span></div><small>● 本机管理</small>
+</div></header>
+<main>
+<div class="row"><h1>审核工作区</h1><button class="right" id="refresh">刷新</button></div>
+<div class="grid" id="metrics"></div>
+<nav aria-label="管理功能">
+<button data-panel="tickets">工单打标</button><button data-panel="new">录入知识</button>
+<button data-panel="drafts">草稿箱</button><button data-panel="review">知识复核</button><button data-panel="eval">离线校准</button>
+</nav>
+<div id="status" role="status" aria-live="polite"></div>
+<div id="tickets" hidden></div>
+<section id="new" hidden>
+<h2>新建知识草稿</h2><p>填写已验证的解决方法。保存时自动脱敏和本地查重，审核通过后才可检索。</p>
+<form id="editor">
+<label>产品<select name="product" required></select></label>
+<label>版本<input name="version" placeholder="留空表示未知" maxlength="64"></label>
+<label>组件<input name="component" placeholder="例如 redis" maxlength="96"></label>
+<label>资料类型<select name="doc_type"><option value="ticket">工单经验</option><option value="faq">常见问答</option></select></label>
+<label class="wide">问题现象<textarea required rows="3" maxlength="4000" name="problem"></textarea></label>
+<label class="wide">根因定位（选填）<textarea rows="2" maxlength="2000" name="cause"></textarea></label>
+<label class="wide">排查与处理步骤<textarea required rows="5" maxlength="12000" name="steps"></textarea></label>
+<label class="wide">验证结果（选填）<textarea rows="2" maxlength="2000" name="verification"></textarea></label>
+<div class="row wide"><button class="primary">保存到草稿箱</button><small>请先移除客户信息、账号和密码。</small></div>
+</form></section>
+<div id="drafts" hidden></div><div id="review" hidden></div><div id="eval" hidden></div>
+<footer>Yaxinwork KB · v2.2　仅在本机处理反馈与审核，补齐向量需另行确认联网。</footer>
+</main>
+<script nonce="__NONCE__">
+'use strict';
+const $ = id => document.getElementById(id);
+const tabs = [...document.querySelectorAll('nav button')];
+const csrf = document.querySelector('meta[name=kb-csrf]').content;
+const labels = {resolved:'已解决', partial:'部分有效', ineffective:'执行后无效', wrong_or_outdated:'错误或过期',
+  not_executed:'未执行', irrelevant_retrieval:'检索不相关', kb_missing:'知识缺失', ignore:'略过'};
+const errors = {stale_ticket:'工单已更新，请刷新后重新选择。', already_recorded_use_amend:'已有反馈，请在最近记录中修正。',
+  unsafe_instruction:'包含疑似操作指令，请仅描述问题与解决方法。', access_denied:'会话失效，请重新打开本机管理台。',
+  holdout_missing:'请先按 README 准备独立留出工单集。',holdout_overlap:'留出集含重复或已参与反馈的工单。',
+  holdout_cache_missing:'缺少本地查询向量，已停止评测。',invalid_version:'请填写具体版本或留空。',
+  invalid_allowlist:'请填写明确允许的版本。',draft_changed:'草稿已变化，请刷新并核对。'};
+let active = 'tickets', busy = false, report = null;
+function el(tag,text,cls){
+  const e=document.createElement(tag);
+  if(text!=null)e.textContent=text;
+  if(cls)e.className=cls;
+  return e;
+}
+function button(name,fn,cls){
+  const b=el('button',name,cls); b.type='button'; b.onclick=fn; return b;
+}
+function select(title,options){
+  const s=el('select'); s.setAttribute('aria-label',title); s.add(new Option(title,''));
+  for(const [k,v] of Object.entries(options))s.add(new Option(v,k));
+  return s;
+}
+function panel(id){
+  if(active!==id)window.scrollTo(0,0);
+  active=id;
+  for(const b of tabs){
+    const match=b.dataset.panel===id; $(b.dataset.panel).hidden=!match;
+    b.setAttribute('aria-pressed',String(match));
+  }
+}
+function box(name,note){
+  const p=el('section');p.append(el('h2',name),el('p',note));return p;
+}
+function empty(root,title,body){
+  const e=el('div',null,'empty');e.append(el('b',title),el('div',body));root.append(e);
+}
+function scene(r){return [r.product,r.version==='unknown'?'版本未知':r.version,r.component].filter(Boolean).join(' · ')}
+async function api(action,data){
+  const res=await fetch('/v1/ui/'+action,data?{method:'POST',headers:{'Content-Type':'application/json','X-KB-CSRF':csrf},body:JSON.stringify(data)}:{cache:'no-store'});
+  const obj=await res.json(); if(!res.ok)throw Error(errors[obj.detail]||obj.detail||'请求失败');return obj;
+}
+async function run(fn){
+  if(busy)return;
+  busy=true; $('status').textContent='正在处理…';
+  try{await fn(); $('status').textContent=''}catch(e){$('status').textContent=e.message}finally{busy=false}
+}
+function send(action,data,question,next=active){
+  if(question&&!confirm(question))return;
+  run(async()=>{
+    const result=await api(action,data);
+    if(action==='evaluate')report=result;else report=null;
+    if(action==='draft')$('editor').reset();
+    panel(next);await refresh();
+  });
+}
+function controls(root,item,amend=false){
+  const line=el('div',null,'row');
+  const options={...labels};if(amend)delete options.ignore;
+  const choice=select('选择结果',options);
+  const note=el('input');note.placeholder='原因或补充步骤';note.maxLength=2000;
+  const pick=amend?null:select('选择实际采用的来源',Object.fromEntries(item.sources.map((r,i)=>[i,(r.title_path||r.knowledge_key)+' · '+r.action_taken])));
+  if(pick&&!item.sources.length){
+    for(const opt of choice.options)opt.disabled=!!opt.value&&!['kb_missing','ignore'].includes(opt.value);
+    root.append(el('p','无候选来源，可记录知识缺失或略过。'));
+  }else if(pick){
+    if(item.sources.length===1)pick.value='0';
+    item.sources.forEach((r,i)=>root.append(el('p',(i+1)+'. '+r.knowledge_key+' · '+r.hit_status+' / '+r.action_taken,'muted')));
+    line.append(pick);
+  }
+  const key=crypto.randomUUID();
+  line.append(choice,note,button(amend?'确认修正':'确认打标',()=>{
+    const v=choice.value;
+    if(!v||(!amend&&item.sources.length&&v!=='ignore'&&!pick.value))return alert('请选择结果及实际采用的来源。');
+    if(v==='partial'&&!note.value.trim())return alert('请填写有效部分和补充步骤。');
+    const diagnostic=['not_executed','irrelevant_retrieval','kb_missing'].includes(v);
+    const data={idempotency_key:key,reason:note.value,outcome:diagnostic?'not_applicable':v,sub_reason:diagnostic?v:'',
+      executed:v==='ineffective',comparable:v==='ineffective',updated_at:item.updated_at};
+    if(amend)data.feedback_id=item.id;else Object.assign(data,{ref_id:item.id,source_index:Number(pick.value)});
+    send(amend?'amend':'mark',data,v==='ineffective'?'确认场景可比，且已按原方案执行仍未解决？':'确认提交「'+labels[v]+'」？');
+  },'primary'));
+  root.append(line);
+}
+function tickets(state){
+  const p=box('近期工单','请核对实际采用的来源。略过只会移出队列，不影响知识评分。');
+  if(!state.tickets.length)empty(p,'暂无待打标工单','接收引用记录后可在这里集中确认。');
+  for(const r of state.tickets){
+    const a=el('article');a.append(el('h3',r.display_label||'工单 #'+r.id),el('small',scene(r)));
+    controls(a,r);p.append(a);
+  }
+  const h=box('最近反馈','可以修正或撤销最近 100 条记录，历史变更保留备查。');
+  for(const r of state.history){
+    const a=el('details');a.append(el('summary',scene(r)+' · '+(r.is_revoked?'已撤销':labels[r.outcome]||'未采用')+' · '+r.knowledge_key),el('p',r.reason_redacted));
+    if(r.knowledge_key)controls(a,r,true);
+    if(!r.is_revoked)a.append(button('撤销反馈',()=>send('revoke',{feedback_id:r.id,idempotency_key:crypto.randomUUID(),updated_at:r.updated_at},'撤销这条反馈？'),'danger'));
+    h.append(a);
+  }
+  $('tickets').replaceChildren(p);if(state.history.length)$('tickets').append(h);
+}
+function drafts(state){
+  const p=box('待审草稿','请复核脱敏结果、适用条件和相似来源。放行只更新本地文本和全文索引。');
+  const picked=new Map();
+  if(!state.drafts.length)empty(p,'草稿箱为空','可在「录入知识」中添加工单经验或常见问答。');
+  for(const r of state.drafts){
+    const a=el('article'),label=el('label',null,'row'),cb=el('input');cb.type='checkbox';
+    cb.onchange=()=>cb.checked?picked.set(r.draft_id,{draft_id:r.draft_id,sha256:r.sha256}):picked.delete(r.draft_id);
+    label.append(cb,'选择草稿 · '+r.draft_id.slice(0,8));
+    a.append(label,el('pre',r.body),el('small','本地相似来源'));
+    for(const s of r.similar)a.append(el('div',s.knowledge_key+' '+s.title_path));
+    if(!r.similar.length)a.append(el('div','未找到相似来源'));p.append(a);
+  }
+  function batch(action,title){
+    if(!picked.size)return alert('请先勾选草稿。');
+    send(action,{items:[...picked.values()]},'确认'+title+' '+picked.size+' 份草稿？');
+  }
+  const line=el('div',null,'row');
+  line.append(button('放行并本地入库',()=>batch('publish','放行'),'primary'),button('丢弃所选',()=>batch('discard','永久丢弃'),'danger'));
+  if(state.drafts.length)p.append(line);
+  const plan=state.embedding;
+  const amount=plan.chunks+' 个去重片段，共 '+plan.batches+' 批';
+  const b=box('补齐向量','当前全库待补算 '+amount+'。联网将发送脱敏后的片段正文，可能产生费用。');
+  const embed=button('确认联网补算',()=>send('embed',{plan},'确认向已配置的向量服务发送 '+amount+'？'));
+  embed.disabled=!plan.chunks;b.append(embed);$('drafts').replaceChildren(p,b);
+}
+function reviews(state){
+  const p=box('错误知识复核','待复核的内容已暂停自动引用。限定版本后，只有允许的版本可引用该修订。');
+  if(!state.reviews.length)empty(p,'暂无错误知识待复核','标记为错误或过期的知识会出现在这里。');
+  for(const r of state.reviews){
+    const a=el('article'),line=el('div',null,'row'),v=el('input'),replacement=el('input');
+    v.placeholder='允许版本，逗号分隔';replacement.placeholder='替代知识标识（选填）';
+    const submit=state=>send('override',{override_id:r.id,state,replacement_key:replacement.value,
+      allowed_versions:state==='disabled'?[]:v.value.split(/[,，]/).map(s=>s.trim()).filter(Boolean)},'确认修改该知识的引用范围？');
+    line.append(v,replacement,button('限定版本',()=>submit('version_scoped')),button('停用该场景',()=>submit('disabled'),'danger'));
+    a.append(el('h3',r.knowledge_key),el('p',scene(r)+' · 修订 '+r.content_revision.slice(0,12)),line);p.append(a);
+  }
+  const q=box('反馈提案','核对操作、来源和场景后再批准。未确认的提案 24 小时后失效。');
+  for(const r of state.proposals){
+    const a=el('article');a.append(el('pre',JSON.stringify(r.preview,null,2)),button('批准提案',()=>send('approve',
+      {proposal_id:r.proposal_id,payload_sha256:r.payload_sha256},'已核对提案内容，确认入账？'),'primary'));q.append(a);
+  }
+  $('review').replaceChildren(p);if(state.proposals.length)$('review').append(q);
+}
+function evaluation(s){
+  const p=box('独立工单校准',s.calibration_ready?'已达到提醒门槛。请使用未参与反馈的留出工单进行离线对比。':'只统计人工确认的独立工单。达到提醒门槛不会自动开启重排。');
+  const progress=el('progress');progress.max=s.calibration_reminder_tickets;progress.value=s.effective_tickets;
+  const start=button('运行离线评测',()=>send('evaluate',{}),'primary');start.disabled=!s.calibration_ready;
+  p.append(el('b',s.effective_tickets+' / '+s.calibration_reminder_tickets+' 单'),progress,el('p','反馈重排'+(s.rerank_enabled?'已启用':'已关闭')),start);
+  if(s.rerank_enabled)p.append(button('关闭重排',()=>send('disable',{},'确认恢复原始排序？')));
+  if(report){
+    p.append(el('h3',report.passed?'推荐方案达到定性门槛':'未达到上线条件，保留当前设置'),
+      el('pre',JSON.stringify({基线:report.baseline,推荐方案:report.recommendation},null,2)));
+    if(report.passed)p.append(button('采用推荐参数并开启',()=>send('enable',{report_id:report.report_id},'确认更新本地检索配置并开启反馈重排？')));
+  }
+  $('eval').replaceChildren(p);
+}
+async function refresh(){
+  const state=await api('state'),s=state.summary;
+  const select=$('editor').elements.product;
+  if(!select.options.length)for(const product of state.products)select.add(new Option(product,product));
+  $('metrics').replaceChildren();
+  for(const [name,v,id] of [['待打标',s.pending_tickets,'tickets'],['待审草稿',s.pending_drafts,'drafts'],
+      ['待复核与提案',s.pending_reviews+state.proposals.length,'review'],
+      [s.calibration_ready?'可离线校准':'有效工单',s.effective_tickets+' / '+s.calibration_reminder_tickets,'eval']]){
+    const b=button(name,()=>panel(id),'metric');b.append(el('strong',String(v)));$('metrics').append(b);
+  }
+  tickets(state);drafts(state);reviews(state);evaluation(s);panel(active);
+}
+$('editor').onsubmit=e=>{
+  e.preventDefault();send('draft',{...Object.fromEntries(new FormData(e.target)),idempotency_key:crypto.randomUUID()},null,'drafts');
+};
+for(const b of tabs)b.onclick=()=>panel(b.dataset.panel);
+$('refresh').onclick=()=>run(refresh);run(refresh);
+</script>
+</body>
+</html>

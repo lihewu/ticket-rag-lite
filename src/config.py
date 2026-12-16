@@ -1,6 +1,7 @@
 """项目路径、运行参数和准入规则。离线测试及 BM25 不需要 API Key。"""
 from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
+import math
 import os
 from pathlib import Path, PurePosixPath
 
@@ -35,6 +36,10 @@ class Settings:
     retrieval: dict
     ignore_patterns: tuple[str, ...]
     embedding_api_key: str = field(repr=False)
+    ticket_hash_salt: str = field(default="", repr=False)
+    feedback_token: str = field(default="", repr=False)
+    http_write_enabled: bool = False
+    mcp_write_enabled: bool = False
 
     def is_ignored(self, path: str | Path) -> bool:
         relative = _relative(path).casefold()
@@ -76,11 +81,25 @@ def load_settings(env_path: Path | None = None) -> Settings:
     timeout = float(env["EMBEDDING_TIMEOUT_SECONDS"])
     if not 1 <= batch <= 32 or not 0 < timeout < float("inf"):
         raise ValueError("Embedding batch 应为 1–32，超时应为有限正数")
-    if env["API_HOST"] != "127.0.0.1":
-        raise ValueError("HTTP 服务只允许绑定 127.0.0.1")
+    if env["API_HOST"] != "127.0.0.1" or int(env["API_PORT"]) != 8765:
+        raise ValueError("HTTP 服务只允许绑定 127.0.0.1:8765")
     key = env["EMBEDDING_API_KEY"] or ""
     patterns = (PROJECT_ROOT / ".kbignore").read_text(encoding="utf-8-sig").splitlines()
+    retrieval = yaml.safe_load((PROJECT_ROOT / "retrieval_config.yaml").read_text("utf-8-sig"))
+    feedback = retrieval["feedback_rerank"]
+    if feedback["enabled"]:
+        keys = ("alpha", "neg_weight", "min_factor", "max_factor", "half_life_days")
+        if (feedback["enabled"] is not True or type(feedback["min_samples"]) is not int
+                or feedback["min_samples"] < 1
+                or not all(type(feedback[k]) in (int, float) and math.isfinite(feedback[k])
+                           and feedback[k] > 0 for k in keys)
+                or not feedback["min_factor"] <= 1 <= feedback["max_factor"]):
+            raise ValueError("反馈重排须先完成参数校准")
     return Settings(
+        ticket_hash_salt=(env.get("TICKET_HASH_SALT") or "").strip(),
+        feedback_token=(env.get("KB_FEEDBACK_TOKEN") or "").strip(),
+        http_write_enabled=env.get("KB_HTTP_WRITE_ENABLED", "").lower() == "true",
+        mcp_write_enabled=env.get("KB_MCP_WRITE_ENABLED", "").lower() == "true",
         corpus_root=(PROJECT_ROOT / env["CORPUS_ROOT"]).resolve(),
         embedding_base_url=env["EMBEDDING_BASE_URL"].rstrip("/"),
         embedding_model=env["EMBEDDING_MODEL"],
@@ -89,7 +108,7 @@ def load_settings(env_path: Path | None = None) -> Settings:
         api_host=env["API_HOST"],
         api_port=int(env["API_PORT"]),
         metadata=yaml.safe_load((PROJECT_ROOT / "metadata_rules.yaml").read_text("utf-8-sig")),
-        retrieval=yaml.safe_load((PROJECT_ROOT / "retrieval_config.yaml").read_text("utf-8-sig")),
+        retrieval=retrieval,
         ignore_patterns=tuple(p.strip().casefold() for p in patterns
                               if p.strip() and not p.lstrip().startswith("#")),
         embedding_api_key="" if key == "your_siliconflow_api_key_here" else key,

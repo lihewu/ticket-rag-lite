@@ -28,7 +28,7 @@ def reply_context(response):
             and response.get("mode_used") in ("hybrid", "vector")
             and (response.get("confidence") or 0) >= high and results
             and (results[0].get("vector_sim") or 0) >= high
-            and results[0].get("override_status") not in ("pending_review", "disabled")):
+            and results[0].get("override_status", "active") in ("active", "version_scoped")):
         return {"action": "cite", "sources": [results[0]], "message": ""}
     return {"action": "review", "sources": [],
             "message": "仅有部分相关参考，可能与当前版本或场景不符。请补充信息或转人工复核。"}

@@ -19,3 +19,14 @@ chunking:
   target_max: 800
   hard_max: 1200
   overlap: 80
+
+# Reminder only. Candidate parameters require independent evaluation and manual approval.
+feedback_rerank:
+  enabled: false
+  calibration_reminder_tickets: 30
+  min_samples: TBD
+  alpha: TBD
+  neg_weight: TBD
+  min_factor: TBD
+  max_factor: TBD
+  half_life_days: TBD
