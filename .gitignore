@@ -29,3 +29,9 @@ Thumbs.db
 _feishu_exports/
 *_faqs_*.json
 .faq_review/
+
+# Local Bot state, private snapshots, configuration and unapproved drafts
+.ticket_bot/
+kb_drafts/
+ticket_bot.local.yaml
+*.tickets.jsonl

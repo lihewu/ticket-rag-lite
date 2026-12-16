@@ -1,0 +1,17 @@
+# 仅用于离线观察。群名和机器人发言均匹配才受理。
+group_pattern: '^\[待响应\]\s*(?P<subject>\S.*)$'
+processing_pattern: '^\[处理中\]'
+dispatch_sender: '示例派单台'
+dispatch_pattern: '^(?:@你\s*[:：]\s*)?已接通人工'
+# 从采集端取稳定 ID 后可增加核验。空列表只适用于离线回放。
+dispatch_sender_ids: []
+dry_run: true
+delay_seconds: 180
+max_reply_chars: 180
+fallback: '已收到信息，随后会进行处理。'
+weekdays: [1, 2, 3, 4, 5]
+start_time: '09:00'
+end_time: '18:00'
+# 本机按北京时间处理，调休日期列表请使用 YYYY-MM-DD。
+days_off: []
+extra_workdays: []

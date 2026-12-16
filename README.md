@@ -109,6 +109,10 @@ HTTP 客户端可将同一 filters 传给 `POST /v1/search`，返回的 JSON 交
 
 通过本机 ASGI 接口对 26 题分别测试全库和指定产品。全库有 7 道题的前五候选含其他产品，共 16 条，指定产品后为 0。两组均为 23 次复核、3 次追问。产品过滤能隔离来源，仍需识别同产品的相似故障。真实飞书工单联调待完成。
 
+### 2.6 飞书工单 Bot 基础工程
+
+双击 `scripts\demo_ticket_bot.bat` 可模拟待响应工单的 3 分钟人工优先窗口。Bot 在 [ticket_bot](ticket_bot/README.md) 中独立运行，只生成本地待办及首响预览。演示使用合成快照，不读写真实工单群。运行状态、本地规则和脱敏样本保存在 Git 忽略的 `.ticket_bot/` 目录。
+
 ## 3. Git 与数据安全规范
 
 - **双远程仓库同步推送**：`origin` 已配置为同时推送 **GitHub**（`git@github.com:lihewu/ticket-rag-lite.git`）与 **Gitee**（`git@gitee.com:lihang828/ticket-rag-lite.git`），执行 `git push origin main` 即可一并更新两个远端；另设有独立别名 `github` / `gitee` 供单独排查使用。
