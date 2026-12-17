@@ -6,17 +6,21 @@
 
 ## 一、开工前必读文件顺序（写任何代码前必须先读）
 
+> **文档目录导览**：`D:\Application\Typora\markdown\ProjectText\亚信_飞书工单Bot\README.md`（2026-12-17 已整理为 `01_需求与技术规格\`、`02_开发日志\`、`03_使用手册\` 三个子目录，严禁再把文档散放于根目录）。
+
 1. **最新工作日志（最先读）**
-   - 目录：`D:\Application\Typora\markdown\ProjectText\亚信_飞书工单Bot\`
-   - 读取文件名最新的 `工作日志_YYYY-MM-DD.md`（例如 `工作日志_2026-12-11.md` / `工作日志_2026-12-14.md`），了解当前阶段、已完成项与待办 TODO。
+   - 目录：`D:\Application\Typora\markdown\ProjectText\亚信_飞书工单Bot\02_开发日志\`
+   - 读取文件名最新的 `工作日志_YYYY-MM-DD.md`（例如 `工作日志_2026-12-16.md` / `工作日志_2026-12-17.md`），了解当前阶段、已完成项与待办 TODO。
 2. **目录结构与实测封版规格（开发主基准）**
-   - `D:\Application\Typora\markdown\ProjectText\亚信_飞书工单Bot\Yaxinwork_KB_目录结构修订.md`
-   - 重点遵守**第六节 B1–B6、D1–D12** 全部实测定稿铁律。
-3. **需求分析与对外接口契约**
-   - `D:\Application\Typora\markdown\ProjectText\亚信_飞书工单Bot\亚信_工单Bot+Rag.md`（v2.1 封版）
-   - 进入阶段 2 与飞书工单 Bot 联调时，同步阅读：`D:\Application\Typora\markdown\ProjectText\亚信_飞书工单Bot\feishu_ticket_bot_spec.md`。
-4. **仓库内已落盘基础文件**
-   - `README.md`、`src/schema.sql`、`pyproject.toml`、`metadata_rules.yaml`、`retrieval_config.yaml`、`custom_dict.txt`、`.kbignore`、`.gitignore`、`.env.example`。
+   - `D:\Application\Typora\markdown\ProjectText\亚信_飞书工单Bot\01_需求与技术规格\Yaxinwork_KB_目录结构修订.md`（v2.2 封版）
+   - 重点遵守**第六节 B1–B6、D1–D12** 实测定稿铁律及**第七节 D13–D18** 工程规格。
+3. **需求分析、反馈增补与对外接口契约**
+   - `D:\Application\Typora\markdown\ProjectText\亚信_飞书工单Bot\01_需求与技术规格\亚信_工单Bot+Rag.md`（v2.2 封版）
+   - `D:\Application\Typora\markdown\ProjectText\亚信_飞书工单Bot\01_需求与技术规格\Yaxinwork_KB_工单知识反馈需求增补.md`（v2.2 需求封版定稿）
+   - 进入阶段 2 与飞书工单 Bot 联调时，同步阅读：`D:\Application\Typora\markdown\ProjectText\亚信_飞书工单Bot\01_需求与技术规格\feishu_ticket_bot_spec.md`（v2.2 封版）。
+4. **使用手册与仓库内已落盘基础文件**
+   - 使用手册：`D:\Application\Typora\markdown\ProjectText\亚信_飞书工单Bot\03_使用手册\工单知识管理台使用手册.md`
+   - 仓库文件：`README.md`、`src/schema.sql`、`pyproject.toml`、`metadata_rules.yaml`、`retrieval_config.yaml`、`custom_dict.txt`、`.kbignore`、`.gitignore`、`.env.example`。
 
 ---
 
@@ -64,6 +68,6 @@
 ## 四、工作日志留档铁律（每次执行完一个 task 必须执行）
 
 - **每完成一个 task，必须更新工作日志进行留档记录**：
-  - 目录：`D:\Application\Typora\markdown\ProjectText\亚信_飞书工单Bot\`
+  - 目录：`D:\Application\Typora\markdown\ProjectText\亚信_飞书工单Bot\02_开发日志\`（**禁止直接写在 `亚信_飞书工单Bot\` 根目录**）
   - 文件名：`工作日志_YYYY-MM-DD.md`（若当天文件已存在，则在其末尾追加本次 task 记录并更新 TODO 勾选状态；若跨天则新建当日文件并承接最新状态与未完成 TODO）。
   - 每次日志记录须包含：**完成事项、核心验证/测试结果、对应 Git commit hash（如有提交）、以及最新剩余 TODO**，保证下一位接手的 Agent 可以无缝延续。
