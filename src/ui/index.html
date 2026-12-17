@@ -36,6 +36,12 @@ label{display:grid;gap:5px;font-weight:550}input,textarea,select{font-weight:400
 textarea{resize:vertical;width:100%}.wide{grid-column:1/-1}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#edf4f2;padding:14px;border-radius:8px;max-height:350px;overflow:auto;font:14px/1.7 ui-monospace,monospace}
 input[type=checkbox]{accent-color:var(--teal);width:18px;height:18px}progress{width:100%;height:15px;accent-color:var(--teal)}
+#draft-selection{border:0;margin:0;padding:0;min-width:0}
+#draft-selection label{cursor:pointer;gap:7px;width:fit-content}
+#draft-selection input{margin:0}
+#draft-selection article{scroll-margin-top:130px}
+.draft-bar{position:sticky;top:0;z-index:1;padding:12px 0;background:white;border-bottom:1px solid var(--line)}
+.draft-bar output{color:var(--teal);font-variant-numeric:tabular-nums}
 summary{cursor:pointer}details{margin-top:14px}
 #status{margin:14px 0;color:#9e331f;font-weight:550}#status:empty{display:none}
 footer{color:var(--muted);font-size:13px;text-align:center;padding:10px 0 32px}
@@ -121,8 +127,13 @@ async function api(action,data){
 }
 async function run(fn){
   if(busy)return;
+  const selection=$('draft-selection');
+  if(selection)selection.disabled=true;
   busy=true; $('status').textContent='正在处理…';
-  try{await fn(); $('status').textContent=''}catch(e){$('status').textContent=e.message}finally{busy=false}
+  try{await fn(); $('status').textContent=''}catch(e){$('status').textContent=e.message}finally{
+    if(selection)selection.disabled=false;
+    busy=false;
+  }
 }
 function send(action,data,question,next=active){
   if(question&&!confirm(question))return;
@@ -177,24 +188,56 @@ function tickets(state){
   $('tickets').replaceChildren(p);if(state.history.length)$('tickets').append(h);
 }
 function drafts(state){
-  const p=box('待审草稿','请复核脱敏结果、适用条件和相似来源。放行只更新本地文本和全文索引。');
-  const picked=new Map();
-  if(!state.drafts.length)empty(p,'草稿箱为空','可在「录入知识」中添加工单经验或常见问答。');
+  const p=box('待审草稿箱','请复核脱敏结果、适用条件和相似来源。放行只更新本地文本和全文索引。');
+  const list=el('fieldset'), bar=el('div',null,'row draft-bar');
+  list.id='draft-selection';
+  list.setAttribute('aria-label','待审草稿');
+  const all=el('input'), label=el('label',null,'row'), count=el('output');
+  all.type='checkbox';
+  all.disabled=!state.drafts.length;
+  label.append(all,'全选 / 取消全选');
+  count.setAttribute('aria-live','polite');
+  const publish=button('放行并本地入库',()=>batch('publish','放行','仅更新本地文本和全文索引，不会联网补算向量。'),'primary');
+  const discard=button('丢弃所选',()=>batch('discard','丢弃','所选草稿将永久移除，无法撤销。'),'danger');
+  const actions=el('div',null,'row right');
+  actions.append(publish,discard);
+  bar.append(label,count,actions);
+  list.append(bar);
+  p.append(list);
+
+  const checks=[];
+  function selected(){
+    return checks.filter(item=>item.cb.checked);
+  }
+  function sync(){
+    const n=selected().length, total=checks.length;
+    all.checked=total>0 && n===total;
+    all.indeterminate=n>0 && n<total;
+    count.textContent=`已选择 ${n} 条，共 ${total} 条`;
+    publish.disabled=discard.disabled=!n;
+  }
+  all.onchange=()=>{
+    for(const {cb} of checks)cb.checked=all.checked;
+    sync();
+  };
+  function batch(action,title,note){
+    const items=selected().map(({draft_id,sha256})=>({draft_id,sha256}));
+    if(busy||!items.length)return;
+    send(action,{items},`确认${title} ${items.length} 条草稿？\n${note}`);
+  }
+  if(!state.drafts.length)empty(list,'草稿箱为空','可在「录入知识」中添加工单经验或常见问答。');
   for(const r of state.drafts){
-    const a=el('article'),label=el('label',null,'row'),cb=el('input');cb.type='checkbox';
-    cb.onchange=()=>cb.checked?picked.set(r.draft_id,{draft_id:r.draft_id,sha256:r.sha256}):picked.delete(r.draft_id);
-    label.append(cb,'选择草稿 · '+r.draft_id.slice(0,8));
-    a.append(label,el('pre',r.body),el('small','本地相似来源'));
+    const a=el('article'),row=el('label',null,'row'),cb=el('input');
+    cb.type='checkbox';
+    cb.onchange=sync;
+    checks.push({cb,draft_id:r.draft_id,sha256:r.sha256});
+    row.append(cb,'选择草稿 · '+r.draft_id.slice(0,8));
+    a.append(row,el('pre',r.body),el('small','本地相似来源'));
     for(const s of r.similar)a.append(el('div',s.knowledge_key+' '+s.title_path));
-    if(!r.similar.length)a.append(el('div','未找到相似来源'));p.append(a);
+    if(!r.similar.length)a.append(el('div','未找到相似来源'));
+    list.append(a);
   }
-  function batch(action,title){
-    if(!picked.size)return alert('请先勾选草稿。');
-    send(action,{items:[...picked.values()]},'确认'+title+' '+picked.size+' 份草稿？');
-  }
-  const line=el('div',null,'row');
-  line.append(button('放行并本地入库',()=>batch('publish','放行'),'primary'),button('丢弃所选',()=>batch('discard','永久丢弃'),'danger'));
-  if(state.drafts.length)p.append(line);
+  sync();
   const plan=state.embedding;
   const amount=plan.chunks+' 个去重片段，共 '+plan.batches+' 批';
   const b=box('补齐向量','当前全库待补算 '+amount+'。联网将发送脱敏后的片段正文，可能产生费用。');

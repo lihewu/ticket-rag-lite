@@ -216,6 +216,74 @@ def test_draft_batch_only_local_and_discard(store, tmp_path):
     assert not list((tmp_path / "source").iterdir())
 
 
+def test_draft_batch_browser(tmp_path):
+    """Exercise the actual DOM, with a temporary browser profile and fake transport."""
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    browser = next((path for name in (
+        "chromium", "google-chrome", "msedge", "chrome",
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+    ) if (path := shutil.which(name))), None)
+    if not browser:
+        pytest.skip("No local Chromium browser for the UI regression")
+    script = Path(__file__).with_name("fixtures").joinpath("draft_batch.js").read_text("utf8")
+    page = tmp_path / "review.html"
+    html = feedback_api.PAGE.read_text("utf8")
+    page.write_text(html.replace("<head>", f"<head><script>{script}</script>", 1), "utf8")
+    result = subprocess.run([
+        browser, "--headless", "--disable-background-networking", "--disable-sync",
+        "--disable-component-update", "--no-first-run", "--no-default-browser-check",
+        f"--user-data-dir={tmp_path / 'profile'}", "--dump-dom", "--virtual-time-budget=3000",
+        page.as_uri(),
+    ], capture_output=True, timeout=40, check=True)
+    body = re.search(r"<body[^>]*>(.*?)</body>", result.stdout.decode("utf8"), re.S)
+    assert body and body[1] == "PASS", body[1][:160] if body else "No rendered page"
+
+
+def test_ui_batch_preserves_unselected_and_never_embeds(store, tmp_path, monkeypatch):
+    from threading import local
+    import src.retriever as retriever
+
+    monkeypatch.setattr(retriever, "_threads", local())
+    original = db.connect
+    monkeypatch.setattr(retriever, "DB_PATH", tmp_path / "test.sqlite")
+    monkeypatch.setattr(db, "connect", lambda: original(tmp_path / "test.sqlite"))
+    monkeypatch.setattr(Embedder, "populate", lambda *a, **kw: pytest.fail("Automatic embedding"))
+    items = []
+    for i, kind in enumerate(("faq", "ticket", "faq", "ticket")):
+        receipt = drafts.save(store, dict(SC, doc_type=kind, idempotency_key=f"batch-{i}",
+                                         problem=f"batchfixture{i}", steps="synthetic verification"))
+        items.append({k: receipt[k] for k in ("draft_id", "sha256")})
+
+    with TestClient(rag_api.app, base_url=BASE) as client:
+        csrf = re.search('name="kb-csrf" content="([^"]+)"', client.get("/ui").text)[1]
+        headers = {"Origin": BASE, "X-KB-CSRF": csrf}
+
+        def batch(action, chosen):
+            return client.post(f"/v1/ui/{action}", headers=headers, json={"items": chosen})
+
+        for action in ("publish", "discard"):
+            assert batch(action, []).status_code == 422
+            assert batch(action, [items[0], dict(items[1], sha256="stale")]).status_code == 422
+        assert fb.summary(store)["pending_drafts"] == 4
+        assert batch("publish", items[:2]).json() == {"published": 2}
+        state = client.get("/v1/ui/state").json()
+        assert {r["draft_id"] for r in state["drafts"]} == {r["draft_id"] for r in items[2:]}
+        assert state["embedding"]["chunks"] == 2 and state["embedding"]["batches"] == 1
+        assert batch("discard", items[2:]).json() == {"discarded": 2}
+        assert client.get("/v1/ui/summary").json()["pending_drafts"] == 0
+
+    for i, item in enumerate(items):
+        path = drafts.INBOX_DIR / ("tickets" if i % 2 else "faqs") / (item["draft_id"] + ".md")
+        assert path.exists() == (i < 2)
+        hits = Retriever(store).search(f"batchfixture{i}", mode="bm25")["results"]
+        assert any(r["knowledge_key"] == "qa-" + item["draft_id"] for r in hits) == (i < 2)
+    assert drafts.embedding_plan(store)["chunks"] == 2
+
+
 def test_http_roles_csrf_injection_and_out_of_band(store, tmp_path, monkeypatch):
     import src.retriever as retriever
     from threading import local
