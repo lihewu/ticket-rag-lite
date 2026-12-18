@@ -4,7 +4,11 @@
 
 ## 本机启动
 
-项目解释器为 `D:\Code_Data\WorkProjects\Yaxin\feishu-ticket-bot\.venv\python.exe`。无需激活环境。打开 [本机知识台](http://127.0.0.1:8765/ui) 可检查知识库是否可用。KB 服务不可用时，观察工具保留本地引导和兜底。
+本目录是 [ticket-rag-lite](../README.md) 的正式 Bot 子目录。所有 Git 提交和双仓推送都在仓库根目录统一管理。以下命令在 `feishu-ticket-bot\` 下运行，解释器为 `.\.venv\python.exe`，无需激活环境。请勿使用根目录知识库的解释器。
+
+本机迁移后，子目录中的 `.venv` 和 `.runtime` 分别通过 Windows 目录联接指向 `D:\Code_Data\WorkProjects\Yaxin\feishu-ticket-bot\` 下的同名目录，复用既有依赖、回放状态与单实例锁。请保留这两个目标目录。其他机器克隆后需单独准备 Bot 的 Python 3.11 环境，依赖版本见 [requirements-win-py311.txt](requirements-win-py311.txt)。本地联接及运行数据不随 Git 分发。
+
+打开 [本机知识台](http://127.0.0.1:8765/ui) 可检查知识库是否可用。KB 服务不可用时，观察工具保留本地引导和兜底。
 
 - 双击 `start_tray.bat` 打开工作台，首次启动自动回放合成样例。旧版升级时先从右键菜单退出旧托盘。新版重复启动通过仅当前用户可用的本机通道唤醒已有窗口。若系统禁用此通道，仍可使用托盘。
 - 单击托盘查看回放概览，双击或右键选「打开工单工作台」可还原窗口，保留当前选择。关闭窗口后托盘继续运行，右键「退出」才会结束程序。

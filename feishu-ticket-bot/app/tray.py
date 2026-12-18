@@ -82,7 +82,8 @@ def run_tray(cfg):
         raise RuntimeError("系统托盘不可用")
     app.setQuitOnLastWindowClosed(False)
     STATE.mkdir(exist_ok=True)
-    channel = "ticket-desk-" + hashlib.sha256(str(STATE).lower().encode()).hexdigest()[:24]
+    # A directory junction and its target share one lock and one wake channel.
+    channel = "ticket-desk-" + hashlib.sha256(str(STATE.resolve()).lower().encode()).hexdigest()[:24]
     lock = QLockFile(str(STATE / "tray.lock"))
     if not lock.tryLock(0):
         peer = QLocalSocket()

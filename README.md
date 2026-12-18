@@ -1,4 +1,6 @@
-# Yaxinwork_KB
+# ticket-rag-lite · 飞书工单助手与 RAG 知识库
+
+根目录为 Yaxinwork_KB，桌面工作台位于 [feishu-ticket-bot](feishu-ticket-bot/README.md)。两个工程共用本仓库及提交历史，分别使用自己的 `.venv`。在各自的工程目录执行 `.\.venv\python.exe -B -m pytest -q`，根目录的测试不会自动运行 Bot 测试。
 
 亚信飞书工单 Bot 与人工查询共用的轻量化本地 RAG 知识库（单文件 SQLite FTS5 + 在线 Embedding + RRF 混合检索）。
 
@@ -109,7 +111,11 @@ HTTP 客户端可将同一 filters 传给 `POST /v1/search`，返回的 JSON 交
 
 通过本机 ASGI 接口对 26 题分别测试全库和指定产品。全库有 7 道题的前五候选含其他产品，共 16 条，指定产品后为 0。两组均为 23 次复核、3 次追问。产品过滤能隔离来源，仍需识别同产品的相似故障。真实飞书工单联调待完成。
 
-### 2.6 飞书工单 Bot 基础工程
+### 2.6 飞书工单助手
+
+双击 [启动桌面工作台](feishu-ticket-bot/start_tray.bat) 可回放本地合成工单。当前为 Dry-Run，不登录飞书、不发送消息。工作台通过 `127.0.0.1:8765` 访问本机知识库。环境准备、脱敏快照和窗口唤醒见 [Bot 使用说明](feishu-ticket-bot/README.md)。
+
+#### 早期离线示例
 
 双击 `scripts\demo_ticket_bot.bat` 可模拟待响应工单的 3 分钟人工优先窗口。Bot 在 [ticket_bot](ticket_bot/README.md) 中独立运行，只生成本地待办及首响预览。演示使用合成快照，不读写真实工单群。运行状态、本地规则和脱敏样本保存在 Git 忽略的 `.ticket_bot/` 目录。
 

@@ -4,22 +4,29 @@
 
 ---
 
+## 项目范围与版本管理
+
+- 飞书工单 Bot 与 RAG 知识库同属 `ticket-rag-lite`。本地仓库根目录为 `Yaxinwork_KB\`，正式 Bot 源码位于 `feishu-ticket-bot\`，保留 `ticket_bot\` 作为早期离线示例。
+- 所有源码由根仓库 `main` 管理，使用同一 `origin` 双推 GitHub 和 Gitee。禁止在子目录中另行初始化 Git、创建子模块或单独推送。旧平级目录仅保留本机环境、状态与历史副本，后续修改以仓库内源码为准。
+- 两个工程分别使用自己的 Python 环境和测试目录，经本机 HTTP 联动。Bot 继续强制 `dry_run: true`，不接入真实工单群。改动 Bot 前阅读 `feishu_ticket_bot_spec.md` 和 `feishu-ticket-bot/README.md`。
+- 在根目录运行 `.\.venv\python.exe -B -m pytest -q` 测试知识库。在 `feishu-ticket-bot\` 内用同样的相对命令单独测试 Bot。根目录 pytest 只收集知识库测试，跨工程改动需两套都验证。
+
 ## 一、开工前必读文件顺序（写任何代码前必须先读）
 
-> **文档目录导览**：`D:\Application\Typora\markdown\ProjectText\亚信_飞书工单Bot\README.md`（2026-12-17 已整理为 `01_需求与技术规格\`、`02_开发日志\`、`03_使用手册\` 三个子目录，严禁再把文档散放于根目录）。
+> **文档目录导览**：`D:\文档\Markdown\ProjectText\亚信_飞书工单Bot\README.md`（2026-12-17 已整理为 `01_需求与技术规格\`、`02_开发日志\`、`03_使用手册\` 三个子目录，严禁再把文档散放于根目录）。
 
 1. **最新工作日志（最先读）**
-   - 目录：`D:\Application\Typora\markdown\ProjectText\亚信_飞书工单Bot\02_开发日志\`
+   - 目录：`D:\文档\Markdown\ProjectText\亚信_飞书工单Bot\02_开发日志\`
    - 读取文件名最新的 `工作日志_YYYY-MM-DD.md`（例如 `工作日志_2026-12-16.md` / `工作日志_2026-12-17.md`），了解当前阶段、已完成项与待办 TODO。
 2. **目录结构与实测封版规格（开发主基准）**
-   - `D:\Application\Typora\markdown\ProjectText\亚信_飞书工单Bot\01_需求与技术规格\Yaxinwork_KB_目录结构修订.md`（v2.2 封版）
+   - `D:\文档\Markdown\ProjectText\亚信_飞书工单Bot\01_需求与技术规格\Yaxinwork_KB_目录结构修订.md`（v2.2 封版）
    - 重点遵守**第六节 B1–B6、D1–D12** 实测定稿铁律及**第七节 D13–D18** 工程规格。
 3. **需求分析、反馈增补与对外接口契约**
-   - `D:\Application\Typora\markdown\ProjectText\亚信_飞书工单Bot\01_需求与技术规格\亚信_工单Bot+Rag.md`（v2.2 封版）
-   - `D:\Application\Typora\markdown\ProjectText\亚信_飞书工单Bot\01_需求与技术规格\Yaxinwork_KB_工单知识反馈需求增补.md`（v2.2 需求封版定稿）
-   - 进入阶段 2 与飞书工单 Bot 联调时，同步阅读：`D:\Application\Typora\markdown\ProjectText\亚信_飞书工单Bot\01_需求与技术规格\feishu_ticket_bot_spec.md`（v2.2 封版）。
+   - `D:\文档\Markdown\ProjectText\亚信_飞书工单Bot\01_需求与技术规格\亚信_工单Bot+Rag.md`（v2.2 封版）
+   - `D:\文档\Markdown\ProjectText\亚信_飞书工单Bot\01_需求与技术规格\Yaxinwork_KB_工单知识反馈需求增补.md`（v2.2 需求封版定稿）
+   - 进入阶段 2 与飞书工单 Bot 联调时，同步阅读：`D:\文档\Markdown\ProjectText\亚信_飞书工单Bot\01_需求与技术规格\feishu_ticket_bot_spec.md`（v2.2 封版）。
 4. **使用手册与仓库内已落盘基础文件**
-   - 使用手册：`D:\Application\Typora\markdown\ProjectText\亚信_飞书工单Bot\03_使用手册\工单知识管理台使用手册.md`
+   - 使用手册：`D:\文档\Markdown\ProjectText\亚信_飞书工单Bot\03_使用手册\工单知识管理台使用手册.md`
    - 仓库文件：`README.md`、`src/schema.sql`、`pyproject.toml`、`metadata_rules.yaml`、`retrieval_config.yaml`、`custom_dict.txt`、`.kbignore`、`.gitignore`、`.env.example`。
 
 ---
@@ -43,7 +50,8 @@
 - 迁移前的原目录同样只读并保留，由用户自行决定是否清理。保持 `corpus://` 相对路径不变。
 
 ### 3. 运行时与依赖安装限制
-- 固定使用项目本地独立 Python 环境：`D:\Code_Data\WorkProjects\Yaxin\Yaxinwork_KB\.venv\python.exe`（Python 3.11.18 / SQLite 3.54.1，11 个核心与测试包已安装并锁版于 `requirements.txt` / `requirements-dev.txt`）。
+- 知识库固定使用项目本地独立 Python 环境：`D:\Code_Data\WorkProjects\Yaxin\Yaxinwork_KB\.venv\python.exe`（Python 3.11.18 / SQLite 3.54.1，11 个核心与测试包已安装并锁版于 `requirements.txt` / `requirements-dev.txt`）。
+- Bot 固定使用 `feishu-ticket-bot\.venv\python.exe`。本机通过 Windows 目录联接复用原平级 Bot 目录下的 `.venv` 和 `.runtime`。二者仅供本机使用，严禁提交联接、虚拟环境、运行库、凭据、私有配置和快照。保留联接目标，勿随源码清理。
 - 严禁重建 `.venv`、严禁向全局 Python 安装包。
 - 若后续确需新增任何软件或 Python 依赖包，**必须先向用户说明拟安装的包名、安装方式（项目本地/用户级/系统级）和完整目标安装路径，等待用户手动明确确认后方可执行**。
 
@@ -68,6 +76,6 @@
 ## 四、工作日志留档铁律（每次执行完一个 task 必须执行）
 
 - **每完成一个 task，必须更新工作日志进行留档记录**：
-  - 目录：`D:\Application\Typora\markdown\ProjectText\亚信_飞书工单Bot\02_开发日志\`（**禁止直接写在 `亚信_飞书工单Bot\` 根目录**）
+  - 目录：`D:\文档\Markdown\ProjectText\亚信_飞书工单Bot\02_开发日志\`（**禁止直接写在 `亚信_飞书工单Bot\` 根目录**）
   - 文件名：`工作日志_YYYY-MM-DD.md`（若当天文件已存在，则在其末尾追加本次 task 记录并更新 TODO 勾选状态；若跨天则新建当日文件并承接最新状态与未完成 TODO）。
   - 每次日志记录须包含：**完成事项、核心验证/测试结果、对应 Git commit hash（如有提交）、以及最新剩余 TODO**，保证下一位接手的 Agent 可以无缝延续。
