@@ -1,0 +1,34 @@
+# 仅接受脱敏快照。演示标识不代表真实飞书身份。
+feishu:
+  group_pattern: '^\[待响应\]\s*(?P<subject>\S.*)$'
+  processing_pattern: '^\[处理中\]'
+  dispatch_sender: 示例派单台
+  dispatch_sender_ids: [demo-dispatch]
+  dispatch_pattern: '^(?:@你\s*[:：]\s*)?已接通人工(?:服务)?[。！! ]*$'
+reply_policy:
+  dry_run: true
+  delay_seconds: 180
+  max_reply_chars: 180
+  fallback_reply: 您好，您的工单信息已收到，我这边正在核查处理，有进展第一时间反馈您。
+  work_schedule:
+    weekdays: [1, 2, 3, 4, 5]
+    start_time: "09:00"
+    end_time: "18:00"
+    days_off: []
+    extra_workdays: []
+rag_kb:
+  base_url: "http://127.0.0.1:8765"
+  search_timeout_sec: 5
+  t_high: 0.75
+  mode: bm25
+  ticket_ref_sync_enabled: false
+  summary_poll_minutes: 15
+  reminder_schedule:
+    daily_time: "17:30"
+    weekly_day: 5
+llm:
+  enabled: false
+readonly_db:
+  enabled: false
+xiaoba:
+  enabled: false

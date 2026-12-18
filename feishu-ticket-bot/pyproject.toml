@@ -1,0 +1,13 @@
+[project]
+name = "feishu-ticket-bot"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["httpx>=0.27,<1", "PyYAML>=6,<7"]
+
+[project.optional-dependencies]
+test = ["pytest>=8,<10"]
+desktop = ["PyQt5>=5.15,<6", "playwright>=1.49,<2"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
