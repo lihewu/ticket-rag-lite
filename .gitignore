@@ -1,0 +1,12 @@
+.venv/
+.env*
+.runtime/
+*.local.yaml
+*.tickets.jsonl
+*.sqlite*
+*.log
+__pycache__/
+.pytest_cache/
+*.pyc
+browser-profile/
+screenshots/
