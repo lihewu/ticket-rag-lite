@@ -1,16 +1,19 @@
 """Read-only KB reminders. The worker never touches Feishu or posts feedback."""
+import hashlib
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import datetime, time
 
-from PyQt5.QtCore import QTimer, QUrl, QLockFile
-from PyQt5.QtGui import QDesktopServices
-from PyQt5.QtWidgets import QApplication, QMenu, QStyle, QSystemTrayIcon
+from PyQt5.QtCore import QTimer, QUrl, QLockFile, Qt
+from PyQt5.QtGui import QCursor, QDesktopServices
+from PyQt5.QtNetwork import QLocalServer, QLocalSocket
+from PyQt5.QtWidgets import QApplication, QFileDialog, QMenu, QSystemTrayIcon
 
-from PyQt5.QtWidgets import QFileDialog, QPlainTextEdit, QLabel, QVBoxLayout, QWidget
 from app.config import BASE, STATE
-from app.preview import read_previews
+from app.preview import read_events
+from app.workbench import Workbench
+from app.desk_style import icon
 from app.kb.rag_client import RagClient
 from app.scheduler import CHINA
 
@@ -20,38 +23,106 @@ def summary_text(s):
             + (" · 可校准" if s["calibration_ready"] else ""))
 
 
+def wake(window):
+    """Restore without replaying, even during a worker job or a file dialog."""
+    target = QApplication.activeModalWidget() or window
+    if target.isMinimized():
+        target.setWindowState(target.windowState() & ~Qt.WindowMinimized)
+    target.show()
+    if not target.isMaximized():
+        screens = QApplication.screens()
+        title = target.frameGeometry().adjusted(15, 8, -15, 0)
+        title.setHeight(24)
+        if screens and not any(s.availableGeometry().intersected(title).width() >= 60 for s in screens):
+            area = QApplication.primaryScreen().availableGeometry()
+            target.move(area.center() - target.rect().center())
+    target.raise_()
+    target.activateWindow()
+
+
+def connect_clicks(tray, window, overview):
+    # On Windows the first click can precede DoubleClick. Never let the popup steal focus.
+    delay = QTimer(tray)
+    delay.setSingleShot(True)
+    delay.timeout.connect(lambda: overview.popup(QCursor.pos()))
+
+    def activate(reason):
+        delay.stop()
+        if reason == QSystemTrayIcon.DoubleClick:
+            overview.hide()
+            wake(window)
+        elif reason == QSystemTrayIcon.Trigger:
+            delay.start(QApplication.doubleClickInterval() + 60)
+
+    tray.activated.connect(activate)
+    return delay
+
+
+def listen_for_wake(name, window):
+    server = QLocalServer(window)
+    server.setSocketOptions(QLocalServer.UserAccessOption)
+
+    def incoming():
+        while server.hasPendingConnections():
+            server.nextPendingConnection().deleteLater()
+        wake(window)
+
+    server.newConnection.connect(incoming)
+    # Restricted desktops may deny local pipes. The tray must still work.
+    server.listen(name)
+    return server
+
+
 def run_tray(cfg):
+    QApplication.setAttribute(Qt.AA_EnableHighDpiScaling)
+    QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps)
+    QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
     app = QApplication(sys.argv[:1])
     if not QSystemTrayIcon.isSystemTrayAvailable():
         raise RuntimeError("系统托盘不可用")
     app.setQuitOnLastWindowClosed(False)
     STATE.mkdir(exist_ok=True)
+    channel = "ticket-desk-" + hashlib.sha256(str(STATE).lower().encode()).hexdigest()[:24]
     lock = QLockFile(str(STATE / "tray.lock"))
     if not lock.tryLock(0):
-        return 0
-    tray = QSystemTrayIcon(app.style().standardIcon(QStyle.SP_FileDialogInfoView))
+        peer = QLocalSocket()
+        peer.connectToServer(channel)
+        if peer.waitForConnected(1000):
+            peer.disconnectFromServer()
+            return 0
+        from PyQt5.QtWidgets import QMessageBox
+        QMessageBox.information(None, "工单助手", "已有实例未响应。若刚完成升级，请先右键退出旧版托盘再启动。")
+        return 1
+    window = Workbench()
+    area = app.primaryScreen().availableGeometry()
+    window.resize(min(window.width(), area.width() - 30), min(window.height(), area.height() - 60))
+    server = listen_for_wake(channel, window)
+    tray = QSystemTrayIcon(window.windowIcon())
+    tray.setToolTip("工单观察工具 · Dry-Run")
     menu = QMenu()
+    menu.addAction("打开工单工作台", lambda: wake(window))
+    menu.setDefaultAction(menu.actions()[0])
+    if not server.isListening():
+        menu.addAction("重复启动唤醒不可用，请双击托盘").setEnabled(False)
     menu.addAction("观察模式 · 无飞书发送权限").setEnabled(False)
     label = menu.addAction("正在读取本机知识库")
     label.setEnabled(False)
-    menu.addAction("打开工单知识台", lambda: QDesktopServices.openUrl(QUrl(BASE + "/ui")))
+    overview = QMenu()
+    overview.addAction("本地回放  ·  Dry-Run").setEnabled(False)
+    numbers = overview.addAction("正在回放…")
+    numbers.setEnabled(False)
+    overview.addAction(label)
+    overview.addSeparator()
+    overview.addAction(menu.defaultAction())
+    connect_clicks(tray, window, overview)
+    window.open_kb.connect(lambda: QDesktopServices.openUrl(QUrl(BASE + "/ui")))
+    menu.addAction("打开工单知识台", lambda: window.open_kb.emit())
     tray.setContextMenu(menu)
     kb = cfg["rag_kb"]
     schedule = kb["reminder_schedule"]
     worker = ThreadPoolExecutor(max_workers=2)
-    window = QWidget()
-    window.setWindowTitle("飞书工单观察台 · Dry-Run")
-    window.resize(850, 580)
-    layout = QVBoxLayout(window)
-    heading = QLabel()
-    heading.setStyleSheet("font-size:16px;font-weight:bold;color:#09675d;padding:12px")
-    body = QPlainTextEdit()
-    body.setReadOnly(True)
-    body.setStyleSheet("font-size:14px;padding:12px;color:#152f30;background:#f4f8f7")
-    layout.addWidget(heading)
-    layout.addWidget(body)
-    layout.addWidget(QLabel("仅回放本地快照，不读取飞书，不发送消息。关闭窗口后托盘继续运行。"))
     preview = None
+    source = ""
     future = notified = None
     failed = False
 
@@ -65,17 +136,24 @@ def run_tray(cfg):
             future = worker.submit(status)
 
     def replay(path=None):
-        nonlocal preview
+        nonlocal preview, source
+        wake(window)
         if preview is not None:
             return
-        heading.setText("正在回放本地快照…")
-        body.clear()
-        window.show()
-        window.raise_()
-        preview = worker.submit(read_previews, path, pause.isChecked())
+        source = "脱敏快照" if path else "合成样例"
+        if pause.isChecked():
+            source += " · 仅待办"
+        window.busy(True)
+        numbers.setText("正在回放…")
+        for action in (demo, choose):
+            action.setEnabled(False)
+        preview = worker.submit(read_events, path, pause.isChecked())
 
     def select_file():
-        path, _ = QFileDialog.getOpenFileName(None, "请选择已脱敏的本地快照", str(STATE),
+        wake(window)
+        if preview is not None:
+            return
+        path, _ = QFileDialog.getOpenFileName(window, "请选择已脱敏的本地快照", str(STATE),
                                              "脱敏快照 (*.tickets.jsonl)")
         if path:
             replay(path)
@@ -85,14 +163,21 @@ def run_tray(cfg):
         if preview is None or not preview.done():
             return
         try:
-            title, text = preview.result()
-            heading.setText(title)
-            body.setPlainText(text)
+            events = preview.result()
         except Exception:
-            heading.setText("回放中断，请检查快照格式、配置和文件权限。")
+            window.display([], "回放中断，请检查快照格式、配置和文件权限。")
+            numbers.setText("回放中断")
             app.beep()
+        else:
+            stamp = datetime.now(CHINA).strftime("%H:%M:%S")
+            window.display(events, f"{source}   ·   {stamp} 回放完成")
+            numbers.setText("快照 {}  ·  待办 {}  ·  预览 {}".format(
+                *(item.text() for item in window.counts[:3])))
         finally:
             preview = None
+            window.busy(False)
+            for action in (demo, choose):
+                action.setEnabled(True)
 
     def collect():
         show_result()
@@ -102,6 +187,8 @@ def run_tray(cfg):
         try:
             s = future.result()
             text = summary_text(s)
+            window.set_status(s)
+            tray.setIcon(window.windowIcon() if s["status"] == "ok" else icon("alert", "white", "#d46223"))
             failed = False
             now = datetime.now(CHINA)
             if (now.isoweekday() <= 5 and now.time() >= time.fromisoformat(schedule["daily_time"])
@@ -112,6 +199,8 @@ def run_tray(cfg):
                 notified = now.date()
         except Exception:
             text = "本机知识库异常，请检查服务"
+            window.set_status(None)
+            tray.setIcon(icon("alert", "white", "#d46223"))
             if not failed:
                 tray.showMessage("观察模式", text, QSystemTrayIcon.Warning)
                 app.beep()
@@ -123,13 +212,17 @@ def run_tray(cfg):
 
     menu.addAction("刷新计数", poll)
     menu.addSeparator()
-    pause = menu.addAction("暂停下一轮首响预览（仅待办）")
+    pause = menu.addAction("暂停后续首响预览（仅待办）")
     pause.setCheckable(True)
-    menu.addAction("回放合成工单", lambda: replay())
-    menu.addAction("打开脱敏快照…", select_file)
+    pause.toggled.connect(window.pause.setChecked)
+    window.pause.toggled.connect(pause.setChecked)
+    demo = menu.addAction("回放合成工单", lambda: replay())
+    choose = menu.addAction("打开脱敏快照…", select_file)
     menu.addSeparator()
     menu.addAction("退出", app.quit)
-    tray.activated.connect(lambda reason: replay() if reason == QSystemTrayIcon.DoubleClick else None)
+    window.refresh.connect(poll)
+    window.demo.connect(replay)
+    window.choose.connect(select_file)
     tray.show()
     timer = QTimer()
     timer.timeout.connect(poll)
@@ -138,9 +231,11 @@ def run_tray(cfg):
     reader.timeout.connect(collect)
     reader.start(500)
     poll()
+    QTimer.singleShot(0, replay)
     try:
         return app.exec_()
     finally:
+        server.close()
         tray.hide()
         worker.shutdown(wait=False)
         lock.unlock()
