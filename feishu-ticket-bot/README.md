@@ -6,7 +6,12 @@
 
 本目录是 [ticket-rag-lite](../README.md) 的正式 Bot 子目录。所有 Git 提交和双仓推送都在仓库根目录统一管理。以下命令在 `feishu-ticket-bot\` 下运行，解释器为 `.\.venv\python.exe`，无需激活环境。请勿使用根目录知识库的解释器。
 
-本机迁移后，子目录中的 `.venv` 和 `.runtime` 分别通过 Windows 目录联接指向 `D:\Code_Data\WorkProjects\Yaxin\feishu-ticket-bot\` 下的同名目录，复用既有依赖、回放状态与单实例锁。请保留这两个目标目录。其他机器克隆后需单独准备 Bot 的 Python 3.11 环境，依赖版本见 [requirements-win-py311.txt](requirements-win-py311.txt)。本地联接及运行数据不随 Git 分发。
+本机使用 `D:\Code_Data\WorkProjects\Yaxin\Yaxinwork_KB\feishu-ticket-bot\` 下的两个独立实体目录。
+
+- `.venv\` 存放 Bot 的 Python 3.11 和依赖。其他机器克隆后需单独准备该环境，版本见 [requirements-win-py311.txt](requirements-win-py311.txt)。
+- `.runtime\` 保存本地回放状态、私有配置和托盘运行锁。备份前请从托盘菜单退出程序，恢复时不要复制旧的 `tray.lock`。
+
+这两个目录均由 Git 忽略。启动快捷方式应指向本目录的 `start_tray.bat`。
 
 打开 [本机知识台](http://127.0.0.1:8765/ui) 可检查知识库是否可用。KB 服务不可用时，观察工具保留本地引导和兜底。
 

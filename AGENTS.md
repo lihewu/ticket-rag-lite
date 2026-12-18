@@ -7,7 +7,7 @@
 ## 项目范围与版本管理
 
 - 飞书工单 Bot 与 RAG 知识库同属 `ticket-rag-lite`。本地仓库根目录为 `Yaxinwork_KB\`，正式 Bot 源码位于 `feishu-ticket-bot\`，保留 `ticket_bot\` 作为早期离线示例。
-- 所有源码由根仓库 `main` 管理，使用同一 `origin` 双推 GitHub 和 Gitee。禁止在子目录中另行初始化 Git、创建子模块或单独推送。旧平级目录仅保留本机环境、状态与历史副本，后续修改以仓库内源码为准。
+- 所有源码由根仓库 `main` 管理，使用同一 `origin` 双推 GitHub 和 Gitee。禁止在子目录中另行初始化 Git、创建子模块或单独推送。后续开发、启动和维护均使用根仓库内的 Bot 子目录。
 - 两个工程分别使用自己的 Python 环境和测试目录，经本机 HTTP 联动。Bot 继续强制 `dry_run: true`，不接入真实工单群。改动 Bot 前阅读 `feishu_ticket_bot_spec.md` 和 `feishu-ticket-bot/README.md`。
 - 在根目录运行 `.\.venv\python.exe -B -m pytest -q` 测试知识库。在 `feishu-ticket-bot\` 内用同样的相对命令单独测试 Bot。根目录 pytest 只收集知识库测试，跨工程改动需两套都验证。
 
@@ -51,7 +51,7 @@
 
 ### 3. 运行时与依赖安装限制
 - 知识库固定使用项目本地独立 Python 环境：`D:\Code_Data\WorkProjects\Yaxin\Yaxinwork_KB\.venv\python.exe`（Python 3.11.18 / SQLite 3.54.1，11 个核心与测试包已安装并锁版于 `requirements.txt` / `requirements-dev.txt`）。
-- Bot 固定使用 `feishu-ticket-bot\.venv\python.exe`。本机通过 Windows 目录联接复用原平级 Bot 目录下的 `.venv` 和 `.runtime`。二者仅供本机使用，严禁提交联接、虚拟环境、运行库、凭据、私有配置和快照。保留联接目标，勿随源码清理。
+- Bot 固定使用 `D:\Code_Data\WorkProjects\Yaxin\Yaxinwork_KB\feishu-ticket-bot\.venv\python.exe`。Bot 的 `.venv` 和 `.runtime` 均为子目录内的本机实体目录，前者存放独立依赖，后者保存状态和单实例锁。不要改回目录联接或使用知识库解释器运行 Bot。严禁提交虚拟环境、运行数据、凭据、私有配置和快照。
 - 严禁重建 `.venv`、严禁向全局 Python 安装包。
 - 若后续确需新增任何软件或 Python 依赖包，**必须先向用户说明拟安装的包名、安装方式（项目本地/用户级/系统级）和完整目标安装路径，等待用户手动明确确认后方可执行**。
 
