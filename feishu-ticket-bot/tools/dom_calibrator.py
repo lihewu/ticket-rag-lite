@@ -83,6 +83,7 @@ class Observer:
         self.anchor = None
         self.candidate = None
         self.pending = None
+        self.appended = []
         self.streak = 0
         self.scope = None
         self.stopped = False
@@ -90,7 +91,11 @@ class Observer:
         self.hints = []
         self.counts = dict(baseline=0, new=0, self=0, other=0, unknown=0)
 
+    def read(self, page, name):
+        return sample_page(page, name)
+
     def sample(self, data):
+        self.appended = []
         if self.stopped:
             return "stopped"
         self.hints = data.get("hints", [])
@@ -122,7 +127,8 @@ class Observer:
             return "reordered"
         # The web client can replace a local ID on acknowledgement. Keep the
         # last committed anchor until three consecutive polls agree on the tail.
-        signature = tuple((row["id"], row["who"]) for row in tail)
+        signature = tuple((row["id"], row["who"], row.get("ticket"), row.get("processing"))
+                          for row in tail)
         if signature:
             self.streak = self.streak + 1 if self.pending == signature else 1
             self.pending = signature
@@ -130,6 +136,7 @@ class Observer:
                 return "settling"
         self.pending = None
         self.streak = 0
+        self.appended = tail
         for row in tail:
             self.counts["new"] += 1
             self.counts[row["who"]] += 1
@@ -154,11 +161,21 @@ def report(state, observer):
         record.update(observer.location)
     if observer.hints:
         record["selector_hints"] = observer.hints
+    if hasattr(observer, "summary"):
+        record["sandbox"] = observer.summary
     tmp = STATUS.with_suffix(".tmp")
-    tmp.write_text(json.dumps(record), encoding="utf8")
+    tmp.write_text(json.dumps(record, ensure_ascii=False), encoding="utf8")
     tmp.replace(STATUS)
     if sys.stdout:
-        print(json.dumps(record), flush=True)
+        if "sandbox" in record:
+            detail = record["sandbox"]
+            print(f"仅预览 · {state}  历史 {record['baseline']}  新增 {record['new']}  "
+                  f"本人 {record['self']}  模拟派单 {detail['tickets']}  首响预览 {detail['previews']}  "
+                  f"发送 0  {detail.get('result', '')}", flush=True)
+            if detail.get("reply") and state == "observing":
+                print(f"回复预览  {detail['reply']}", flush=True)
+        else:
+            print(json.dumps(record), flush=True)
 
 
 def observe(context, page, name, observer):
@@ -175,6 +192,7 @@ def observe(context, page, name, observer):
             continue
         if time.monotonic() >= deadline:
             observer.stopped = True
+            observer.sample({"state": "timeout"})
             report("timeout", observer)
             continue
         observer.location = safe_location(page.url)
@@ -182,20 +200,20 @@ def observe(context, page, name, observer):
             data = {"state": "multiple_tabs"}
         else:
             try:
-                data = sample_page(page, name)
+                data = observer.read(page, name)
             except Error:
                 data = {"state": "page_transition"}
         state = observer.sample(data)
-        current = (state, observer.counts["new"], observer.location, observer.hints)
+        current = (state, observer.counts["new"], observer.location, observer.hints, getattr(observer, "revision", 0))
         if current != previous or time.monotonic() - last >= 15:
             report(state, observer)
             previous, last = current, time.monotonic()
         page.wait_for_timeout(1000)
 
 
-def main():
+def main(observer=None, target=None):
     load()  # rejects dry_run != true and external services before opening Edge
-    name = checked_target(os.environ.pop("BOT_CALIBRATION_NAME", "") or
+    name = checked_target(target or os.environ.pop("BOT_CALIBRATION_NAME", "") or
                           input("请输入指定测试机器人的完整显示名，按回车启动独立 Edge\n"))
     STATE.mkdir(exist_ok=True)
     lock = QLockFile(str(STATE / "dom-persistent.lock"))
@@ -203,7 +221,7 @@ def main():
     if not lock.tryLock(0):
         print("已有校准窗口运行")
         return 1
-    observer = Observer()
+    observer = observer or Observer()
     report("starting", observer)
     try:
         with sync_playwright() as pw:
