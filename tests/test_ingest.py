@@ -1,4 +1,5 @@
 from contextlib import closing
+from zipfile import ZipFile
 
 import pytest
 from docx import Document
@@ -30,6 +31,46 @@ def test_formats(tmp_path):
     book.save(path)
     chunks = PARSERS[".xlsx"](path, "corpus://table.xlsx").chunks
     assert len(chunks) > 1 and all(c.content.startswith("id | message\n") for c in chunks)
+
+
+def test_excel_incorrect_dimensions_and_sparse_rows(tmp_path):
+    book = Workbook()
+    sheet = book.active
+    sheet.title = "Issues"
+    sheet.append(["id", "description"])
+    sheet["C4"] = "last column"
+    sheet["B9"] = "password=dummysecret"
+    book.create_sheet("Single")["A1"] = "one cell"
+    book.create_sheet("Empty")
+    book.create_sheet("Other")["B2"] = "second sheet"
+    original = tmp_path / "normal.xlsx"
+    exported = tmp_path / "export.xlsx"
+    book.save(original)
+    with ZipFile(original) as source, ZipFile(exported, "w") as target:
+        for name in source.namelist():
+            data = source.read(name)
+            if name == "xl/worksheets/sheet1.xml":
+                assert b'ref="A1:C9"' in data
+                data = data.replace(b'ref="A1:C9"', b'ref="A1"')
+            target.writestr(name, data)
+
+    chunks = PARSERS[".xlsx"](exported, "corpus://export.xlsx").chunks
+    assert chunks == PARSERS[".xlsx"](original, "corpus://normal.xlsx").chunks
+    assert [c.title_path for c in chunks] == ["Issues", "Single", "Other"]
+    assert chunks[0].location == "Sheet:Issues Row 4-9"
+    assert "last column" in chunks[0].content
+    assert "dummysecret" not in chunks[0].content
+    assert "[REDACTED]" in chunks[0].content
+    assert "one cell" in chunks[1].content and "second sheet" in chunks[2].content
+
+
+def test_statistics_snapshot_exclusion_is_scoped():
+    from src.config import settings
+
+    name = "4_2026年身份安全统计-20260820更新.xlsx"
+    assert settings.is_ignored("raw/bitable/" + name)
+    assert not settings.is_ignored("raw/sheet/" + name)
+    assert not settings.is_ignored("raw/bitable/other.xlsx")
 
 
 def test_sync_exclusions_and_backup(tmp_path):

@@ -28,6 +28,8 @@ mc
 
 # Raw helpdesk exports (local conversion only)
 _feishu_exports/
+# Operational statistics snapshot, not a knowledge source
+raw/bitable/4_2026年身份安全统计-20260820更新.xlsx
 *_faqs_*.json
 
 # Local Bot state, private snapshots, configuration and unapproved drafts

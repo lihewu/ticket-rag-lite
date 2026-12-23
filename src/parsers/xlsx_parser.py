@@ -11,6 +11,8 @@ def parse(path: Path, rel_path: str) -> Parsed:
     book = load_workbook(path, read_only=True, data_only=True, keep_links=False)
     try:
         for sheet in book:
+            # 部分导出器把实际多行多列的工作表标成 A1。只读模式按 XML 实际范围迭代。
+            sheet.reset_dimensions()
             title = sanitize(sheet.title)
             rows = [" | ".join("" if cell is None else str(cell).replace("\n", " ")
                                for cell in row).rstrip(" |")
