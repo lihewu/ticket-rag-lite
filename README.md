@@ -38,7 +38,10 @@ scripts\start_api.bat
 
 缺少完整向量索引或向量服务超时时，混合检索会降级到 BM25。此时 `degraded=true`、`confidence=null`，最高只返回 `low`。主动指定 `bm25` 同样不给高置信度。低置信结果需人工核对，`no_match` 时不得直接引用步骤。
 
-MCP stdio 客户端的 command 使用工程内 `.venv\python.exe` 的绝对路径，args 传 `src\mcp_server.py` 的绝对路径。可调用 `search_kb`、`get_document_section` 和 `list_sources`。
+MCP stdio 客户端的 command 使用工程内 `.venv\python.exe` 的绝对路径，args 传 `src\mcp_server.py` 的绝对路径。可调用 `search_kb`、`get_document_section` 和 `list_sources`。更新后请重连 MCP 会话以加载新工具参数。
+
+- `search_kb` 默认只返回命中状态、置信度、实际模式、降级标记和结果列表。结果保留正文、标题路径、出处、位置、文档及片段标识、产品、版本、文档类型、组件、评分和图片。需要适用性判断、重排依据或反馈所需的 `knowledge_key` 时，传 `verbose=true` 获取完整结果。HTTP 和 Python 检索接口保持原样。
+- `list_sources` 先按 `doc_type`、`version` 和路径子串 `keyword` 筛选，再按路径排序分页。默认 `limit=20`（允许 1–100）、`offset=0`。例如 `{"keyword":"安装","limit":20,"offset":20}` 取第二页。每次将偏移量增加一页，返回条数少于 `limit` 时即已读完。
 
 ### 2.2 启用向量与评测
 

@@ -186,12 +186,17 @@ class Retriever:
         return dict(hit_status=status(confidence, bool(results)), confidence=confidence,
                     mode_used=used, degraded=mode != used, results=results)
 
-    def sources(self, doc_type=None, version=None):
+    def sources(self, doc_type=None, version=None, *, keyword=None, limit=None, offset=0):
         where, args = _where({"doc_type": doc_type, "version": version})
+        if keyword:
+            where += " AND instr(lower(f.rel_path), lower(?)) > 0"
+            args.append(keyword)
+        # SQLite 的 LIMIT -1 保留内部调用和 HTTP 接口默认的完整列表。
+        args.extend((-1 if limit is None else limit, offset))
         return [dict(r) for r in self.conn.execute(
             f"""SELECT f.rel_path, f.doc_type, f.product, f.version, f.component, count(*) AS chunks
                 FROM files f JOIN chunks c ON c.file_id=f.id WHERE {where}
-                GROUP BY f.id ORDER BY f.rel_path""", args)]
+                GROUP BY f.id ORDER BY f.rel_path LIMIT ? OFFSET ?""", args)]
 
     def section(self, rel_path, chunk_id, window=2):
         if window < 0:
