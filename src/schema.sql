@@ -110,6 +110,79 @@ CREATE TABLE IF NOT EXISTS knowledge_feedback_events (
     created_at        TEXT NOT NULL
 );
 
+-- 8b. 片段级持久排除规则（按来源路径 + 正文哈希精确匹配；保留原始 chunks/FTS/向量）
+CREATE TABLE IF NOT EXISTS chunk_exclusions (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    rel_path          TEXT NOT NULL,
+    product           TEXT NOT NULL DEFAULT '',
+    version           TEXT NOT NULL DEFAULT 'all',
+    knowledge_key     TEXT NOT NULL DEFAULT '',
+    content_revision  TEXT NOT NULL DEFAULT '',
+    content_hash      TEXT NOT NULL,
+    title_path        TEXT NOT NULL DEFAULT '',
+    location          TEXT NOT NULL DEFAULT '',
+    normalized_content TEXT NOT NULL DEFAULT '', -- 仅本地：重切片后核对旧风险正文是否仍在
+    reason            TEXT NOT NULL DEFAULT '',
+    approved_by       TEXT NOT NULL DEFAULT '',
+    active            INTEGER NOT NULL DEFAULT 1,
+    created_at        TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at        TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(rel_path, content_hash)
+);
+CREATE INDEX IF NOT EXISTS idx_chunk_exclusions_active ON chunk_exclusions(active, rel_path, content_hash);
+
+-- 8c. 经审批禁止跨文档复入的完整高风险正文指纹（与来源排除规则、复核候选分开管理）
+CREATE TABLE IF NOT EXISTS risk_fingerprints (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    content_hash      TEXT NOT NULL UNIQUE,   -- 脱敏后完整正文 sha256，精确匹配
+    normalized_hash   TEXT NOT NULL,          -- 仅空白/大小写归一化后的哈希，用于提示复核
+    content_length    INTEGER NOT NULL DEFAULT 0,
+    risk_scope        TEXT NOT NULL DEFAULT 'manual_chunk_high_risk',
+    reason            TEXT NOT NULL DEFAULT '',
+    approved_by       TEXT NOT NULL DEFAULT '',
+    active            INTEGER NOT NULL DEFAULT 1,
+    created_at        TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at        TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_risk_fingerprints_active ON risk_fingerprints(active, content_hash);
+CREATE INDEX IF NOT EXISTS idx_risk_fingerprints_normalized ON risk_fingerprints(active, normalized_hash);
+
+-- 8d. 风险内容指纹与来源排除规则的审计关联（不替代 chunk_exclusions）
+CREATE TABLE IF NOT EXISTS risk_fingerprint_rules (
+    fingerprint_id    INTEGER NOT NULL REFERENCES risk_fingerprints(id) ON DELETE CASCADE,
+    exclusion_id      INTEGER NOT NULL REFERENCES chunk_exclusions(id) ON DELETE CASCADE,
+    linked_at         TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (fingerprint_id, exclusion_id)
+);
+
+-- 8e. 高风险重复复核候选：exact 命中先暂存待审；近似/空白/同标题仅报告
+CREATE TABLE IF NOT EXISTS duplicate_review_candidates (
+    id                     INTEGER PRIMARY KEY AUTOINCREMENT,
+    rel_path               TEXT NOT NULL,
+    source_path            TEXT NOT NULL DEFAULT '',   -- 本地审核用：来源物理路径
+    source_sha256          TEXT NOT NULL DEFAULT '',
+    file_type              TEXT NOT NULL DEFAULT '',
+    product                TEXT NOT NULL DEFAULT '',
+    version                TEXT NOT NULL DEFAULT '',
+    doc_type               TEXT NOT NULL DEFAULT '',
+    title_path             TEXT NOT NULL DEFAULT '',
+    location               TEXT NOT NULL DEFAULT '',
+    content_hash           TEXT NOT NULL,
+    normalized_hash        TEXT NOT NULL DEFAULT '',
+    content                TEXT NOT NULL DEFAULT '',   -- 仅本地待审脱敏正文，不在检索/日志透出
+    matched_fingerprint_id INTEGER REFERENCES risk_fingerprints(id) ON DELETE SET NULL,
+    match_type             TEXT NOT NULL DEFAULT 'exact_risk_fingerprint',
+    disposition            TEXT NOT NULL DEFAULT 'pending_review',
+    reason                 TEXT NOT NULL DEFAULT '',
+    reviewed_by            TEXT NOT NULL DEFAULT '',
+    review_note            TEXT NOT NULL DEFAULT '',
+    created_at             TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at             TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(rel_path, content_hash, matched_fingerprint_id, match_type)
+);
+CREATE INDEX IF NOT EXISTS idx_duplicate_candidates_disposition
+    ON duplicate_review_candidates(disposition, rel_path, content_hash);
+
 -- 9. 场景/章节级知识治理覆写表（严禁直接改动只读原始语料，D13/D15）
 CREATE TABLE IF NOT EXISTS knowledge_overrides (
     id                    INTEGER PRIMARY KEY AUTOINCREMENT,

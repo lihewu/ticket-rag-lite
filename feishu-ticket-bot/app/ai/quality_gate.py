@@ -36,6 +36,23 @@ def unsafe_key(key):
     return bool(re.search(r"(?:\d+\.){3}\d+|@|(?i:password|token|secret)\s*[:=]", key))
 
 
+def applicability_block(first):
+    """Same applicability judgement emitted by the KB API, independent of rerank switches.
+
+    Legacy/offline responses without the applicability object keep the original threshold flow.
+    Returns None (allowed/legacy), "clarify", or "review".
+    """
+    app = first.get("applicability") if isinstance(first, dict) else None
+    if not isinstance(app, dict):
+        return None
+    if app.get("direct_citation_allowed") is True:
+        return None
+    action = app.get("block_action")
+    if action in ("clarify", "review"):
+        return action
+    return "review" if app.get("relation") == "incompatible" else "clarify"
+
+
 def reply_context(response, product, threshold):
     status = response["hit_status"]
     if status == "no_match":
@@ -45,11 +62,24 @@ def reply_context(response, product, threshold):
         return Decision("unavailable")
     allowed = ticket_filters(product)["product"]
     first = rows[0]
-    cite = (status == "high" and response.get("degraded") is False
-            and response.get("mode_used") in ("vector", "hybrid")
-            and score(response.get("confidence")) >= threshold
-            and score(first.get("vector_sim")) >= threshold
-            and first.get("override_status") in ("active", "version_scoped"))
+    # Product boundary is enforced before any applicability decision.
+    if first.get("product") not in allowed:
+        return Decision("unavailable")
+    app = first.get("applicability") if isinstance(first, dict) else None
+    if isinstance(app, dict) and app.get("relation") == "filter_conflict":
+        return Decision("clarify")
+    would_cite = (status == "high" and response.get("degraded") is False
+                  and response.get("mode_used") in ("vector", "hybrid")
+                  and score(response.get("confidence")) >= threshold
+                  and score(first.get("vector_sim")) >= threshold
+                  and first.get("override_status") in ("active", "version_scoped"))
+    cite = would_cite
+    if would_cite:
+        blocked = applicability_block(first)
+        if blocked == "clarify":
+            return Decision("clarify")
+        if blocked == "review":
+            cite = False
     refs = []
     for row in rows[:1 if cite else 3]:
         key, rev = row["knowledge_key"], row["content_revision"]

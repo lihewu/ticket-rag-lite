@@ -134,3 +134,24 @@ def test_embedding_request_uses_remote_redaction():
 
     client = fake_client(handler)
     client.request(["redis-cli -h 10.2.3.4 -p 6379 -a sample\nhttps://example.invalid/demo"])
+
+
+def test_component_filter_is_case_insensitive():
+    def handler(request):
+        texts = json.loads(request.content)["input"]
+        return httpx.Response(200, json={"data": [{"index": i, "embedding": [1, 0]} for i in range(len(texts))]})
+
+    embedder = fake_client(handler)
+    with closing(db.connect(":memory:")) as conn:
+        db.init_db(conn)
+        with db.transaction(conn):
+            fid = conn.execute(
+                """INSERT INTO files(rel_path,abs_path,file_type,doc_type,product,version,component,sha256,mtime,updated_at)
+                   VALUES ('corpus://cdc.md','cdc.md','md','faq','AISIAM','all','CDC','s',0,'today')"""
+            ).lastrowid
+            db.insert_chunk(conn, fid, 0, "安全云盘分片上传配置")
+        embedder.populate(conn)
+        engine = Retriever(conn, embedder)
+        for comp in ("cdc", "CDC", "Cdc"):
+            res = engine.search("安全云盘", mode="hybrid", filters={"component": comp})
+            assert len(res["results"]) == 1 and res["results"][0]["component"] == "CDC"

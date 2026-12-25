@@ -8,6 +8,7 @@ __pycache__/
 
 # Secrets & Local Config
 .env
+authority_sources.local.yaml
 
 # SQLite Database & WAL sidecars
 kb.sqlite*

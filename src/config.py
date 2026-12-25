@@ -72,6 +72,35 @@ class Settings:
         return max(recall["min_top_n"], recall["top_k_multiplier"] * top_k)
 
 
+def _validate_authority(config):
+    """Validate the optional-but-required rerank section; invalid params fail closed at startup."""
+    if not isinstance(config, dict):
+        raise ValueError("缺少 authority_rerank 配置")
+    if type(config.get("enabled")) is not bool:
+        raise ValueError("authority_rerank.enabled 必须是布尔值")
+    def factor(value, label):
+        if type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
+            raise ValueError(f"authority_rerank.{label} 应为有限正数")
+        return float(value)
+    low = factor(config.get("min_authority_factor"), "min_authority_factor")
+    high = factor(config.get("max_authority_factor"), "max_authority_factor")
+    ratio = factor(config.get("relevance_window_ratio"), "relevance_window_ratio")
+    if not low <= 1 <= high or not 0 < ratio <= 1:
+        raise ValueError("authority_rerank 数值范围无效")
+    for section, keys in (
+        ("source_factors", ("S", "A", "B", "C", "D")),
+        ("version_factors", ("exact", "neutral", "mismatch")),
+        ("intent_factors", ("strong", "neutral", "mismatch")),
+    ):
+        table = config.get(section)
+        if not isinstance(table, dict):
+            raise ValueError(f"authority_rerank.{section} 必须是映射")
+        for key in keys:
+            factor(table.get(key), f"{section}.{key}")
+        if any(k not in keys for k in table):
+            raise ValueError(f"authority_rerank.{section} 含未知键")
+
+
 def load_settings(env_path: Path | None = None) -> Settings:
     defaults = dotenv_values(PROJECT_ROOT / ".env.example", encoding="utf-8-sig")
     defaults["EMBEDDING_API_KEY"] = ""
@@ -86,6 +115,7 @@ def load_settings(env_path: Path | None = None) -> Settings:
     key = env["EMBEDDING_API_KEY"] or ""
     patterns = (PROJECT_ROOT / ".kbignore").read_text(encoding="utf-8-sig").splitlines()
     retrieval = yaml.safe_load((PROJECT_ROOT / "retrieval_config.yaml").read_text("utf-8-sig"))
+    _validate_authority(retrieval.get("authority_rerank"))
     feedback = retrieval["feedback_rerank"]
     if feedback["enabled"]:
         keys = ("alpha", "neg_weight", "min_factor", "max_factor", "half_life_days")

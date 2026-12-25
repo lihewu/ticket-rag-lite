@@ -75,3 +75,27 @@ def test_fts_failure_rolls_back_chunk(conn):
             db.insert_chunk(conn, file_id, 0, "test")
     assert conn.execute("SELECT count(*) FROM chunks").fetchone()[0] == 0
     assert conn.execute("SELECT count(*) FROM chunks_fts").fetchone()[0] == 0
+
+
+def test_bind_knowledge_multi_chapter_corpus_faq_vs_inbox_faq(conn):
+    with db.transaction(conn):
+        f_corpus = conn.execute(
+            """INSERT INTO files(rel_path, abs_path, file_type, doc_type, sha256, mtime, updated_at)
+               VALUES ('corpus://raw/docx/27_demo_faq.md', 'a', 'md', 'faq', 'sha1', 0, 'now')"""
+        ).lastrowid
+        db.insert_chunk(conn, f_corpus, 0, "c1", title_path="上传类", defer_binding=True)
+        db.insert_chunk(conn, f_corpus, 1, "c2", title_path="下载类", defer_binding=True)
+        db.bind_knowledge(conn, f_corpus)
+
+        f_inbox = conn.execute(
+            """INSERT INTO files(rel_path, abs_path, file_type, doc_type, sha256, mtime, updated_at)
+               VALUES ('inbox://faqs/single.md', 'b', 'md', 'faq', 'sha2', 0, 'now')"""
+        ).lastrowid
+        db.insert_chunk(conn, f_inbox, 0, "s1", title_path="问题", defer_binding=True)
+        db.insert_chunk(conn, f_inbox, 1, "s2", title_path="解答", defer_binding=True)
+        db.bind_knowledge(conn, f_inbox)
+
+    corpus_keys = {r[0] for r in conn.execute("SELECT knowledge_key FROM chunks WHERE file_id=?", (f_corpus,))}
+    inbox_keys = {r[0] for r in conn.execute("SELECT knowledge_key FROM chunks WHERE file_id=?", (f_inbox,))}
+    assert corpus_keys == {"corpus://raw/docx/27_demo_faq.md#上传类", "corpus://raw/docx/27_demo_faq.md#下载类"}
+    assert inbox_keys == {"inbox://faqs/single.md"}

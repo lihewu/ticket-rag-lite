@@ -30,3 +30,26 @@ feedback_rerank:
   min_factor: TBD
   max_factor: TBD
   half_life_days: TBD
+
+# Independent source-authority × product-version × question-intent rerank.
+# Disabled => the original RRF / feedback ranking, scores and degradation behavior are restored.
+# Offline item-level exclusions are NOT controlled by this switch and stay enforced.
+authority_rerank:
+  enabled: true
+  max_authority_factor: 1.45
+  min_authority_factor: 0.70
+  relevance_window_ratio: 0.50
+  source_factors:
+    S: 1.30
+    A: 1.15
+    B: 1.00
+    C: 0.90
+    D: 0.75
+  version_factors:
+    exact: 1.10
+    neutral: 1.00
+    mismatch: 0.80
+  intent_factors:
+    strong: 1.15
+    neutral: 1.00
+    mismatch: 0.85

@@ -4,6 +4,7 @@ from contextlib import contextmanager
 import hashlib
 import json
 from pathlib import Path
+import re
 import sqlite3
 
 from src.config import DB_PATH, SCHEMA_PATH
@@ -62,7 +63,18 @@ def bind_knowledge(conn, file_id, knowledge_id=None):
     """章节内按原文顺序聚合，避免修改其他章节后历史反馈丢失。"""
     _require_transaction(conn)
     doc = conn.execute("SELECT * FROM files WHERE id=?", (file_id,)).fetchone()
-    if doc["doc_type"] not in ("manual", "script"):
+    rows = conn.execute(
+        """SELECT title_path, content_hash FROM chunks WHERE file_id=?
+           ORDER BY chunk_index, id""", (file_id,)).fetchall()
+    distinct_titles = {r[0] for r in rows if r[0]}
+    # 多章节 FAQ 合集（非 inbox://faqs/ 单条问答）沿用章节级 knowledge_key，保留精细反馈粒度。
+    is_multi_chapter = doc["doc_type"] in ("manual", "script") or (
+        doc["doc_type"] == "faq"
+        and knowledge_id is None
+        and not doc["rel_path"].startswith("inbox://faqs/")
+        and len(distinct_titles) > 1
+    )
+    if not is_multi_chapter:
         if knowledge_id is not None and (not isinstance(knowledge_id, str)
                 or not knowledge_id.strip() or sanitize(knowledge_id) != knowledge_id):
             raise ValueError("knowledge_id 无效")
@@ -70,8 +82,7 @@ def bind_knowledge(conn, file_id, knowledge_id=None):
                      ((knowledge_id or doc["rel_path"]).strip(), doc["sha256"], file_id))
         return
     chapters = {}
-    for r in conn.execute("""SELECT title_path, content_hash FROM chunks WHERE file_id=?
-                             ORDER BY chunk_index, id""", (file_id,)):
+    for r in rows:
         chapters.setdefault(r[0], hashlib.sha256()).update(r[1].encode())
     for title, digest in chapters.items():
         key = doc["rel_path"] + ("#" + title if title else "")
@@ -82,6 +93,55 @@ def bind_knowledge(conn, file_id, knowledge_id=None):
 def bump(conn, key):
     _require_transaction(conn)
     conn.execute("UPDATE meta SET value=value+1 WHERE key=?", (key,))
+
+
+class ExclusionConflictError(RuntimeError):
+    """重切片后仍疑似包含已排除正文，阻止其未经确认重新上线。"""
+
+
+def normalize_for_exclusion(text):
+    return re.sub(r"\s+", "", text or "").lower()
+
+
+def _bigrams(text):
+    return {text[i:i + 2] for i in range(max(0, len(text) - 1))}
+
+
+def verify_exclusions_after_write(conn, file_id, rel_path):
+    """文件重新解析/重切片后，核对有效排除规则仍然可唯一对应或确认风险正文已移除。
+
+    规则按 (rel_path, content_hash) 精确匹配。若同一文件重切片后旧哈希不再存在：
+      - 新正文中仍能找到旧正文（包含、合并或高相似）时阻止提交；
+      - 旧正文已从来源中消失时允许提交，规则保持休眠。
+    """
+    _require_transaction(conn)
+    rules = conn.execute(
+        """SELECT id, content_hash, normalized_content, location FROM chunk_exclusions
+           WHERE active=1 AND rel_path=?""", (rel_path,)).fetchall()
+    if not rules:
+        return
+    new_rows = conn.execute(
+        "SELECT content_hash, content FROM chunks WHERE file_id=? ORDER BY chunk_index, id",
+        (file_id,)).fetchall()
+    new_hashes = {r["content_hash"] for r in new_rows}
+    combined = "".join(normalize_for_exclusion(r["content"]) for r in new_rows)
+    new_bigrams = _bigrams(combined)
+    for rule in rules:
+        if rule["content_hash"] in new_hashes:
+            continue
+        old = normalize_for_exclusion(rule["normalized_content"])
+        if not old:
+            raise ExclusionConflictError(
+                f"排除规则 #{rule['id']} 无法在重切片后确认，已阻止提交: {rel_path}")
+        if old in combined:
+            raise ExclusionConflictError(
+                f"重切片后仍包含已排除正文（规则 #{rule['id']}），已阻止提交: {rel_path}")
+        old_bigrams = _bigrams(old)
+        if len(old) >= 40 and old_bigrams:
+            overlap = len(old_bigrams & new_bigrams) / len(old_bigrams)
+            if overlap >= 0.6:
+                raise ExclusionConflictError(
+                    f"重切片后与已排除正文高度相似（规则 #{rule['id']}），已阻止提交: {rel_path}")
 
 
 @contextmanager

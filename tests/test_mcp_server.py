@@ -76,3 +76,74 @@ def test_source_wire_format(monkeypatch):
     assert [block.text for block in result.content] == [
         json.dumps(row, ensure_ascii=False, separators=(",", ":")) for row in rows
     ]
+
+
+def test_section_compact_image_folding_and_budget(monkeypatch):
+    long_alt = "图片展示的是安全云盘配置界面" + "说明" * 120
+    sample_rows = [
+        dict(chunk_id=10, title_path="配置类", location="L1-L10", rel_path="corpus://cdc.md",
+             source="cdc.md", doc_type="faq", product="AISIAM", version="all", component="CDC",
+             content=f"前文 ![{long_alt}](corpus://a.png)", images=["corpus://a.png"],
+             knowledge_key="k1", content_revision="r1"),
+        dict(chunk_id=11, title_path="上传类", location="L11-L20", rel_path="corpus://cdc.md",
+             source="cdc.md", doc_type="faq", product="AISIAM", version="all", component="CDC",
+             content="核心定位正文：" + "A" * 300, images=[],
+             knowledge_key="k2", content_revision="r2"),
+    ]
+    monkeypatch.setattr(mcp, "get_retriever", lambda: SimpleNamespace(
+        section=lambda rel, cid, w=1: sample_rows if cid == 11 else []))
+
+    # 默认折叠长截图描述且输出紧凑 dict（不附带重复 structured_content）
+    res = asyncio.run(mcp.server.call_tool("get_document_section", {"rel_path": "corpus://cdc.md", "chunk_id": 11}))
+    assert res.structured_content is None
+    payload = json.loads(res.content[0].text)
+    assert payload["rel_path"] == "corpus://cdc.md" and payload["anchor_chunk_id"] == 11
+    assert "knowledge_key" not in payload["chunks"][0]
+    assert "images" in payload["chunks"][0] and "images" not in payload["chunks"][1]
+    assert "图片描述已折叠" in payload["chunks"][0]["content"]
+    assert len(payload["chunks"][0]["content"]) < len(sample_rows[0]["content"])
+
+    # include_images=True 保留完整截图描述
+    full_payload = mcp.get_document_section("corpus://cdc.md", 11, include_images=True)
+    assert long_alt in full_payload["chunks"][0]["content"]
+
+    # max_chars 预算优先保留锚点完整，裁剪外围片段
+    tight = mcp.get_document_section("corpus://cdc.md", 11, max_chars=400)
+    assert tight["chunks"][1]["content"] == sample_rows[1]["content"]
+    assert "已截断" in tight["chunks"][0]["content"] or len(tight["chunks"][0]["content"]) <= 200
+
+    # 空结果返回紧凑空壳
+    empty = mcp.get_document_section("corpus://cdc.md", 999)
+    assert empty == {"rel_path": "corpus://cdc.md", "anchor_chunk_id": 999, "chunks": []}
+
+
+def test_mcp_tools_run_concurrently_without_head_of_line_blocking(monkeypatch):
+    import time
+
+    def slow_search(*args, **kwargs):
+        time.sleep(0.25)
+        return dict(hit_status="no_match", confidence=None, mode_used="bm25", degraded=False, results=[])
+
+    monkeypatch.setattr(mcp, "search", slow_search)
+    monkeypatch.setattr(mcp, "get_retriever", lambda: SimpleNamespace(section=lambda *a, **kw: []))
+
+    async def run():
+        t0 = time.perf_counter()
+        t_sec = None
+
+        async def call_sec():
+            nonlocal t_sec
+            await asyncio.sleep(0.02)
+            s0 = time.perf_counter()
+            await mcp.server.call_tool("get_document_section", {"rel_path": "corpus://x.md", "chunk_id": 1})
+            t_sec = time.perf_counter() - s0
+
+        await asyncio.gather(
+            mcp.server.call_tool("search_kb", {"query": "slow"}),
+            call_sec(),
+        )
+        return time.perf_counter() - t0, t_sec
+
+    total, sec_elapsed = asyncio.run(run())
+    assert sec_elapsed is not None and sec_elapsed < 0.15
+    assert total >= 0.24

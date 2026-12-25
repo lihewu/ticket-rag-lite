@@ -39,7 +39,7 @@ def store(tmp_path, monkeypatch):
     folder.mkdir(parents=True)
     for name in ("one", "two"):
         (folder / f"{name}.md").write_text(
-            f"---\nknowledge_id: {name}\nproduct: AISIAM\ndoc_type: faq\n---\n# {name}\nsynthetic {name}", "utf8")
+            f"---\nknowledge_id: {name}\nproduct: AISIAM\nversion: V6.0.11\ndoc_type: faq\n---\n# {name}\nsynthetic {name}", "utf8")
     with closing(db.connect(tmp_path / "test.sqlite")) as conn:
         db.init_db(conn)
         ingest(conn, corpus, drafts.INBOX_DIR, logs=tmp_path)
@@ -176,7 +176,9 @@ def test_immediate_block_even_when_reranking_disabled(store, state):
     assert result["results"][1]["override_status"] == "active"
     fb.override(store, 1, state, ["V6.0.9"] if state == "version_scoped" else [])
     assert reply_context(engine.search("synthetic", scenario=SC))["action"] == "review"
-    assert reply_context(engine.search("synthetic", scenario=dict(SC, version="V6.0.9")))["action"] == "cite"
+    scoped = reply_context(engine.search("synthetic", scenario=dict(SC, version="V6.0.9")))["action"]
+    # Only an explicit version-scoped allowlist may cover another requested version.
+    assert scoped == ("cite" if state == "version_scoped" else "review")
 
 
 def test_proposals_ttl_tamper_and_approval(store):
